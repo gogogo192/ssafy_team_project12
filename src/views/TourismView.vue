@@ -454,17 +454,17 @@ console.log('카테고리 정보:', categories)
   class="main-nav"
   aria-label="주요 메뉴"
 >
-  <RouterLink to="/">
+  <a href="#top">
     홈
-  </RouterLink>
+  </a>
 
-  <RouterLink to="/tourism">
+  <a href="#tourism">
     지역 관광
-  </RouterLink>
+  </a>
 
-  <RouterLink to="/community">
+  <a href="#community-board">
     동네 이야기
-  </RouterLink>
+  </a>
 </nav>
       </div>
     </header>

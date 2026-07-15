@@ -6,6 +6,7 @@ import DetailView from './components/DetailView.vue';
 import CreateEditView from './components/CreateEditView.vue';
 import { storageService } from './utils/storage';
 import type { PageType } from './types/index';
+import TourismView from './views/TourismView.vue';
 
 const currentPage = ref<PageType>('list');
 const selectedPostId = ref<string | null>(null);
@@ -47,6 +48,12 @@ onMounted(() => {
 
 
 <template>
+    <div class="site-root">
+    <!-- 대전마실 관광 화면 -->
+    <TourismView />
+
+    <!-- LocalHub 게시판 -->
+    <section id="community-board">
   <div id="app" class="app-container">
     <header class="app-header">
       <div class="header-content">
@@ -87,6 +94,8 @@ onMounted(() => {
         @cancel="goToList"
       />
     </main>
+  </div>
+  </section>
   </div>
 </template>
 
