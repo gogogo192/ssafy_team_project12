@@ -11,8 +11,9 @@
     "type-check": "vue-tsc --build"
   },
   "dependencies": {
-    "vue": "^3.5.38",
-    "openai": "^6.46.0"
+    "marked": "^18.0.6",
+    "openai": "^6.46.0",
+    "vue": "^3.5.38"
   },
   "devDependencies": {
     "@tsconfig/node24": "^24.0.4",
