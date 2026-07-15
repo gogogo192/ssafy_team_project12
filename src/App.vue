@@ -282,12 +282,11 @@ const normalizeForSearch = (value) =>
 const isChoseongSearch = (value) =>
   /^[ㄱ-ㅎ]+$/.test(value)
 // 선택한 카테고리와 검색어에 맞는 데이터만 추출
+// 선택한 카테고리와 검색어에 맞는 데이터만 추출
 const cards = computed(() => {
-  // 검색어의 띄어쓰기 제거
   const keyword = normalizeForSearch(searchText.value)
 
   return allCards.filter((item) => {
-    // 선택한 카테고리가 아니면 제외
     const matchesCategory =
       item.category === selectedCategory.value
 
@@ -295,12 +294,12 @@ const cards = computed(() => {
       return false
     }
 
-    // 검색어가 없으면 해당 카테고리 데이터를 모두 표시
+    // 검색어가 없으면 선택한 카테고리 전체 표시
     if (!keyword) {
       return true
     }
 
-    // 장소명·주소·전화번호를 일반 검색용 문자열로 합침
+    // 장소명·주소·전화번호 일반 검색
     const searchableText = normalizeForSearch(
       [
         item.title,
@@ -312,15 +311,11 @@ const cards = computed(() => {
         .join(' '),
     )
 
-    // 일반 문자 검색
-    const matchesNormalSearch =
-      searchableText.includes(keyword)
-
-    if (matchesNormalSearch) {
+    if (searchableText.includes(keyword)) {
       return true
     }
 
-    // 입력값이 초성만으로 이루어지지 않았다면 여기서 종료
+    // 초성만 입력한 경우가 아니면 검색 종료
     if (!isChoseongSearch(keyword)) {
       return false
     }
@@ -338,506 +333,1013 @@ const cards = computed(() => {
       ),
     )
 
-    // 초성 검색 결과 반환
     return choseongText.includes(keyword)
   })
 })
 
+// 한 페이지에 표시할 카드 개수
+const itemsPerPage = 6
+
+// 현재 페이지
+const currentPage = ref(1)
+
+// 전체 페이지 수
+const totalPages = computed(() =>
+  Math.max(
+    1,
+    Math.ceil(cards.value.length / itemsPerPage),
+  ),
+)
+
+// 현재 페이지에 표시할 카드
+const paginatedCards = computed(() => {
+  const startIndex =
+    (currentPage.value - 1) * itemsPerPage
+
+  const endIndex = startIndex + itemsPerPage
+
+  return cards.value.slice(startIndex, endIndex)
+})
+
+// 한 번에 표시할 페이지 번호
+const visiblePages = computed(() => {
+  const maxVisiblePages = 5
+  const total = totalPages.value
+  const current = currentPage.value
+
+  const startPage = Math.max(
+    1,
+    Math.min(
+      current - 2,
+      total - maxVisiblePages + 1,
+    ),
+  )
+
+  const endPage = Math.min(
+    total,
+    startPage + maxVisiblePages - 1,
+  )
+
+  return Array.from(
+    { length: endPage - startPage + 1 },
+    (_, index) => startPage + index,
+  )
+})
+
+// 현재 표시 중인 첫 번째 항목 번호
+const firstItemNumber = computed(() => {
+  if (cards.value.length === 0) {
+    return 0
+  }
+
+  return (
+    (currentPage.value - 1) * itemsPerPage + 1
+  )
+})
+
+// 현재 표시 중인 마지막 항목 번호
+const lastItemNumber = computed(() =>
+  Math.min(
+    currentPage.value * itemsPerPage,
+    cards.value.length,
+  ),
+)
+
+// 페이지 이동
+const goToPage = async (pageNumber) => {
+  const safePage = Math.min(
+    Math.max(pageNumber, 1),
+    totalPages.value,
+  )
+
+  currentPage.value = safePage
+  selectedPlace.value = null
+
+  await nextTick()
+
+  document
+    .querySelector('#tourism')
+    ?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+}
+
+// 검색어나 카테고리가 변경되면 1페이지로 이동
+watch(
+  [searchText, selectedCategory],
+  () => {
+    currentPage.value = 1
+    selectedPlace.value = null
+  },
+)
 console.log('전체 데이터:', allCards)
 console.log('카테고리 정보:', categories)
 </script>
 
 <template>
-  <main class="page">
-    <!-- 1. 화면 제목 -->
-    <h1 class="page-title">지역 관광 정보</h1>
-
-    <!-- 2. 검색창 -->
-    <input
-      v-model="searchText"
-      class="search-input"
-      type="text"
-      placeholder="지역명 또는 관광지명을 검색하세요"
-    />
-
-<!-- 카테고리 필터 -->
-<section class="category-section">
-  <h2 class="category-heading">
-    유형 선택
-  </h2>
-
-  <div class="category-list">
-    <button
-      v-for="category in categories"
-      :key="category.id"
-      type="button"
-      class="category-button"
-      :class="{
-        'category-button--active':
-          selectedCategory === category.id,
-      }"
-      @click="changeCategory(category.id)"
-    >
-      <span class="category-icon">
-        {{ category.icon }}
-      </span>
-
-      <span class="category-name">
-        {{ category.label }}
-      </span>
-
-      <span class="category-count">
-        {{ category.count }}
-      </span>
-    </button>
-  </div>
-</section>
-    <!-- 3. 총 개수 -->
-    <!-- 현재 표시 중인 데이터 개수 -->
-<p class="count-text">
-  {{ selectedCategoryLabel }} {{ cards.length }}개
-</p>
-
-<!-- 카드 목록과 상세 패널 -->
-<section class="content-layout">
-  <!-- 왼쪽: 카드 목록 -->
-  <section class="card-list">
-    <article
-      v-for="item in cards"
-      :key="`${item.category}-${item.contentid}`"
-      class="card"
-      :class="{
-        'card--selected':
-          selectedPlace &&
-          selectedPlace.category === item.category &&
-          selectedPlace.contentid === item.contentid,
-      }"
-      role="button"
-      tabindex="0"
-      @click="selectPlace(item)"
-      @keydown.enter="selectPlace(item)"
-      @keydown.space.prevent="selectPlace(item)"
-    >
-      <!-- 카드 이미지 -->
-      <img
-        v-if="item.firstimage || item.firstimage2"
-        :src="item.firstimage || item.firstimage2"
-        :alt="item.title"
-        class="card-image"
-      />
-
-      <div
-        v-else
-        class="image-placeholder"
-      >
-        이미지 없음
-      </div>
-
-      <!-- 카드 내용 -->
-      <div class="card-content">
-        <span class="card-category">
-          {{ item.categoryLabel }}
-        </span>
-
-        <h2 class="card-title">
-          {{ item.title || '이름 없음' }}
-        </h2>
-
-        <p class="card-address">
-          {{ item.addr1 || '주소 정보 없음' }}
-        </p>
-
-        <p
-          v-if="item.addr2"
-          class="card-address-detail"
+  <div id="top" class="app-shell">
+    <!-- 상단 내비게이션 -->
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a
+          href="#top"
+          class="brand"
         >
-          {{ item.addr2 }}
-        </p>
-      </div>
-    </article>
+          <span class="brand-symbol">●</span>
+          <span>대전마실</span>
+        </a>
 
-    <!-- 검색 결과가 없을 때 -->
-    <p
-      v-if="cards.length === 0"
-      class="empty-message"
-    >
-      검색 조건에 맞는 데이터가 없습니다.
-    </p>
-  </section>
+        <nav
+          class="main-nav"
+          aria-label="주요 메뉴"
+        >
+          <a href="#top">홈</a>
 
-  <!-- 오른쪽: 지도 기반 상세보기 -->
-<aside class="detail-panel">
-  <!-- 장소를 선택한 경우 -->
-  <template v-if="selectedPlace">
-    <div class="detail-header">
-      <span class="detail-category">
-        {{ selectedPlace.categoryLabel }}
-      </span>
-
-      <button
-        type="button"
-        class="detail-close-button"
-        aria-label="상세보기 닫기"
-        @click="closeDetail"
-      >
-        ×
-      </button>
-    </div>
-
-    <!-- OpenStreetMap 지도 -->
-    <div
-      ref="mapContainer"
-      class="detail-map"
-      aria-label="선택한 장소 지도"
-    ></div>
-
-    <!-- 좌표가 없거나 지도 생성에 실패한 경우 -->
-    <p
-      v-if="mapError"
-      class="map-error-message"
-    >
-      {{ mapError }}
-    </p>
-
-    <!-- 장소 정보 -->
-    <div class="detail-map-content">
-      <h2 class="detail-title">
-        {{ selectedPlace.title || '이름 없음' }}
-      </h2>
-
-      <div class="detail-information">
-        <span class="detail-label">주소</span>
-
-        <p class="detail-value">
-          {{
-            selectedPlace.addr1 ||
-            '주소 정보 없음'
-          }}
-
-          <span
-            v-if="selectedPlace.addr2"
-            class="detail-address-extra"
+          <a
+            href="#tourism"
+            class="main-nav__active"
           >
-            {{ selectedPlace.addr2 }}
+            지역 관광
+          </a>
+
+          <a href="#community">
+            동네 이야기
+          </a>
+
+          <a href="#tourism">
+            맛집
+          </a>
+
+          <a href="#tourism">
+            행사
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <!-- 히어로 영역 -->
+    <section class="hero-section">
+      <div class="hero-copy">
+        <p class="hero-eyebrow">
+          DAEJEON LOCAL DISCOVERY
+        </p>
+
+        <h1>
+          머물수록 남는 도시,<br />
+          대전
+        </h1>
+
+        <p class="hero-description">
+          대전의 장소와 이야기를 발견하고,
+          지역 주민과 관광객이 함께 정보를 나눠보세요.
+        </p>
+
+        <!-- 검색창 -->
+        <div class="hero-search">
+          <span
+            class="hero-search__icon"
+            aria-hidden="true"
+          >
+            ⌕
           </span>
-        </p>
+
+          <input
+            v-model="searchText"
+            type="search"
+            placeholder="장소명, 주소 또는 초성으로 검색하세요"
+            aria-label="지역 관광 정보 검색"
+          />
+
+          <button
+            v-if="searchText"
+            type="button"
+            class="search-clear-button"
+            @click="searchText = ''"
+          >
+            지우기
+          </button>
+        </div>
       </div>
 
-      <div class="detail-information">
-        <span class="detail-label">전화번호</span>
-
-        <p class="detail-value">
-          {{
-            selectedPlace.tel ||
-            '전화번호 정보 없음'
-          }}
-        </p>
-      </div>
-
-      <a
-        v-if="osmMapLink"
-        :href="osmMapLink"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="open-map-button"
+      <!-- 이미지 없이도 보이는 장식 영역 -->
+      <div
+        class="hero-visual"
+        aria-hidden="true"
       >
-        큰 지도에서 보기
-      </a>
-    </div>
-  </template>
+        <div class="hero-circle hero-circle--large"></div>
+        <div class="hero-circle hero-circle--small"></div>
 
-  <!-- 아무 장소도 선택하지 않은 경우 -->
-  <div
-    v-else
-    class="detail-empty"
+        <div class="hero-location-mark">
+          <span>●</span>
+        </div>
+
+        <strong>DAEJEON</strong>
+      </div>
+    </section>
+
+    <!-- 서비스 안내 띠 -->
+    <section
+      id="community"
+      class="feature-strip"
+    >
+      <article class="feature-item">
+        <span class="feature-icon">💬</span>
+
+        <div>
+          <strong>익명 동네 이야기</strong>
+          <p>주민과 관광객이 자유롭게 정보를 공유합니다.</p>
+        </div>
+      </article>
+
+      <article class="feature-item">
+        <span class="feature-icon">🗂️</span>
+
+        <div>
+          <strong>공공 관광 데이터</strong>
+          <p>대전·충청권의 다양한 장소를 한눈에 찾습니다.</p>
+        </div>
+      </article>
+
+      <article class="feature-item">
+        <span class="feature-icon">🗺️</span>
+
+        <div>
+          <strong>지도 기반 상세보기</strong>
+          <p>카드를 선택하면 위치와 상세정보를 확인합니다.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 관광 정보 본문 -->
+    <main
+      id="tourism"
+      class="main-content"
+    >
+      <div class="section-heading">
+        <div>
+          <p class="section-eyebrow">
+            EXPLORE DAEJEON
+          </p>
+
+          <h2>지역 관광 정보</h2>
+
+          <p>
+            원하는 유형을 선택하고 대전의 장소를 살펴보세요.
+          </p>
+        </div>
+
+        <strong class="result-count">
+  {{ selectedCategoryLabel }}
+  {{ cards.length }}개
+
+  <span v-if="cards.length > 0">
+    · {{ firstItemNumber }}–{{ lastItemNumber }}번째
+  </span>
+</strong>
+      </div>
+
+      <!-- 카테고리 -->
+      <section
+        class="category-section"
+        aria-label="관광 정보 유형"
+      >
+        <button
+          v-for="category in categories"
+          :key="category.id"
+          type="button"
+          class="category-button"
+          :class="{
+            'category-button--active':
+              selectedCategory === category.id,
+          }"
+          @click="changeCategory(category.id)"
+        >
+          <span class="category-icon">
+            {{ category.icon }}
+          </span>
+
+          <span class="category-name">
+            {{ category.label }}
+          </span>
+
+          <strong class="category-count">
+            {{ category.count }}
+          </strong>
+        </button>
+      </section>
+
+      <!-- 카드 목록 + 지도 상세 -->
+      <section class="content-layout">
+        <!-- 왼쪽 카드 목록 -->
+        <section
+          class="card-list"
+          aria-live="polite"
+        >
+          <article
+            v-for="(item, index) in paginatedCards"
+            :key="`${item.category}-${item.contentid || index}`"
+            class="place-card"
+            :class="{
+              'place-card--selected':
+                selectedPlace &&
+                selectedPlace.category === item.category &&
+                selectedPlace.contentid === item.contentid,
+            }"
+            role="button"
+            tabindex="0"
+            @click="selectPlace(item)"
+            @keydown.enter="selectPlace(item)"
+            @keydown.space.prevent="selectPlace(item)"
+          >
+            <div class="place-card__media">
+              <img
+                v-if="item.firstimage || item.firstimage2"
+                :src="item.firstimage || item.firstimage2"
+                :alt="item.title"
+              />
+
+              <div
+                v-else
+                class="image-placeholder"
+              >
+                이미지 없음
+              </div>
+
+              <span
+                v-if="
+                  selectedPlace &&
+                  selectedPlace.category === item.category &&
+                  selectedPlace.contentid === item.contentid
+                "
+                class="selected-badge"
+              >
+                선택됨
+              </span>
+            </div>
+
+            <div class="place-card__content">
+              <span class="card-category">
+                {{ item.categoryLabel }}
+              </span>
+
+              <h3>
+                {{ item.title || '이름 없음' }}
+              </h3>
+
+              <p>
+                <span aria-hidden="true">●</span>
+
+                {{
+                  item.addr1 ||
+                  '주소 정보 없음'
+                }}
+
+                <span v-if="item.addr2">
+                  {{ item.addr2 }}
+                </span>
+              </p>
+            </div>
+          </article>
+
+          <div
+            v-if="cards.length === 0"
+            class="empty-message"
+          >
+            <strong>검색 결과가 없습니다.</strong>
+
+            <p>
+              다른 검색어나 카테고리를 선택해 보세요.
+            </p>
+          </div>
+          <!-- 페이지네이션 -->
+<nav
+  v-if="cards.length > 0 && totalPages > 1"
+  class="pagination"
+  aria-label="관광 정보 페이지 이동"
+>
+  <button
+    type="button"
+    class="pagination-button pagination-button--wide"
+    :disabled="currentPage === 1"
+    @click="goToPage(currentPage - 1)"
   >
-    <span class="detail-empty-icon">🗺️</span>
+    이전
+  </button>
 
-    <strong>장소를 선택해 주세요</strong>
+  <button
+    v-if="visiblePages[0] > 1"
+    type="button"
+    class="pagination-button"
+    @click="goToPage(1)"
+  >
+    1
+  </button>
 
-    <p>
-      카드를 클릭하면 이곳에<br />
-      지도와 상세정보가 표시됩니다.
-    </p>
+  <span
+    v-if="visiblePages[0] > 2"
+    class="pagination-ellipsis"
+  >
+    …
+  </span>
+
+  <button
+    v-for="pageNumber in visiblePages"
+    :key="pageNumber"
+    type="button"
+    class="pagination-button"
+    :class="{
+      'pagination-button--active':
+        currentPage === pageNumber,
+    }"
+    :aria-current="
+      currentPage === pageNumber
+        ? 'page'
+        : undefined
+    "
+    @click="goToPage(pageNumber)"
+  >
+    {{ pageNumber }}
+  </button>
+
+  <span
+    v-if="
+      visiblePages[
+        visiblePages.length - 1
+      ] < totalPages - 1
+    "
+    class="pagination-ellipsis"
+  >
+    …
+  </span>
+
+  <button
+    v-if="
+      visiblePages[
+        visiblePages.length - 1
+      ] < totalPages
+    "
+    type="button"
+    class="pagination-button"
+    @click="goToPage(totalPages)"
+  >
+    {{ totalPages }}
+  </button>
+
+  <button
+    type="button"
+    class="pagination-button pagination-button--wide"
+    :disabled="currentPage === totalPages"
+    @click="goToPage(currentPage + 1)"
+  >
+    다음
+  </button>
+</nav>
+        </section>
+
+        <!-- 오른쪽 지도 상세 패널 -->
+        <aside class="detail-panel">
+          <template v-if="selectedPlace">
+            <div class="detail-header">
+              <span class="detail-category">
+                {{ selectedPlace.categoryLabel }}
+              </span>
+
+              <button
+                type="button"
+                class="detail-close-button"
+                aria-label="상세보기 닫기"
+                @click="closeDetail"
+              >
+                ×
+              </button>
+            </div>
+
+            <!-- Leaflet 지도 -->
+            <div
+              ref="mapContainer"
+              class="detail-map"
+              aria-label="선택한 장소 지도"
+            ></div>
+
+            <p
+              v-if="mapError"
+              class="map-error-message"
+            >
+              {{ mapError }}
+            </p>
+
+            <div class="detail-body">
+              <h2>
+                {{ selectedPlace.title || '이름 없음' }}
+              </h2>
+
+              <div class="detail-information">
+                <span class="detail-label">
+                  주소
+                </span>
+
+                <p>
+                  {{
+                    selectedPlace.addr1 ||
+                    '주소 정보 없음'
+                  }}
+
+                  <span v-if="selectedPlace.addr2">
+                    {{ selectedPlace.addr2 }}
+                  </span>
+                </p>
+              </div>
+
+              <div class="detail-information">
+                <span class="detail-label">
+                  전화번호
+                </span>
+
+                <p>
+                  {{
+                    selectedPlace.tel ||
+                    '전화번호 정보 없음'
+                  }}
+                </p>
+              </div>
+
+              <a
+                v-if="osmMapLink"
+                :href="osmMapLink"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="open-map-button"
+              >
+                큰 지도에서 보기
+              </a>
+            </div>
+          </template>
+
+          <div
+            v-else
+            class="detail-empty"
+          >
+            <span>🗺️</span>
+
+            <strong>장소를 선택해 주세요</strong>
+
+            <p>
+              카드를 클릭하면 지도와<br />
+              상세정보가 표시됩니다.
+            </p>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <strong>대전마실</strong>
+      <span>머물수록 남는 도시, 대전</span>
+    </footer>
   </div>
-</aside>
-</section>
-  </main>
 </template>
 
 <style scoped>
-/* 기본 브라우저 여백과 크기 계산 설정 */
+:global(:root) {
+  --brand: #087a4b;
+  --brand-dark: #045d39;
+  --brand-soft: #e8f5ee;
+  --navy: #102846;
+  --text: #172033;
+  --muted: #667386;
+  --background: #f3f7fa;
+  --surface: #ffffff;
+  --line: #dce4ea;
+  --shadow:
+    0 12px 34px rgba(30, 52, 78, 0.1);
+}
+
 :global(*) {
   box-sizing: border-box;
+}
+
+:global(html) {
+  scroll-behavior: smooth;
 }
 
 :global(body) {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
-  display: block;
-  background-color: #f5f7fa;
-  color: #222;
-  font-family: Arial, "Noto Sans KR", sans-serif;
+  background:
+    radial-gradient(
+      circle at 10% 15%,
+      rgba(82, 189, 137, 0.09),
+      transparent 25%
+    ),
+    var(--background);
+  color: var(--text);
+  font-family:
+    Arial,
+    "Noto Sans KR",
+    sans-serif;
+}
+
+:global(button),
+:global(input) {
+  font: inherit;
 }
 
 :global(#app) {
   width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0;
 }
 
-/* 전체 화면 영역 */
-.page {
-  width: 100%;
-  max-width: 960px;
+.app-shell {
+  min-height: 100vh;
+}
+
+/* 상단 내비게이션 */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  border-bottom: 1px solid rgba(220, 228, 234, 0.9);
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+}
+
+.site-header__inner {
+  display: flex;
+  width: min(1420px, calc(100% - 40px));
+  min-height: 66px;
   margin: 0 auto;
-  padding: 40px 20px;
+  align-items: center;
+  justify-content: space-between;
 }
 
-/* 제목 */
-.page-title {
-  margin: 0 0 24px;
-  font-size: 32px;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--navy);
+  font-size: 25px;
+  font-weight: 900;
+  text-decoration: none;
 }
 
-/* 검색창 */
-.search-input {
-  width: 100%;
-  padding: 14px 16px;
-  border: 1px solid #cccccc;
-  border-radius: 8px;
+.brand-symbol {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50% 50% 50% 10%;
+  background-color: var(--brand);
+  color: white;
+  font-size: 15px;
+  transform: rotate(-45deg);
+}
+
+.brand-symbol::first-letter {
+  transform: rotate(45deg);
+}
+
+.main-nav {
+  display: flex;
+  align-self: stretch;
+  gap: 38px;
+}
+
+.main-nav a {
+  display: flex;
+  position: relative;
+  align-items: center;
+  color: #344054;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.main-nav a:hover {
+  color: var(--brand);
+}
+
+.main-nav__active {
+  color: var(--brand) !important;
+}
+
+.main-nav__active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 99px 99px 0 0;
+  background-color: var(--brand);
+  content: "";
+}
+
+/* 히어로 */
+.hero-section {
+  display: grid;
+  position: relative;
+  overflow: hidden;
+  grid-template-columns: 1.15fr 0.85fr;
+  width: min(1420px, calc(100% - 40px));
+  min-height: 330px;
+  margin: 24px auto 16px;
+  padding: 50px 64px;
+  border: 1px solid rgba(188, 214, 203, 0.75);
+  border-radius: 22px;
+  background:
+    linear-gradient(
+      112deg,
+      #eef9f3 0%,
+      #f8fcfb 48%,
+      #e2f0fb 100%
+    );
+  box-shadow: var(--shadow);
+}
+
+.hero-section::before {
+  position: absolute;
+  right: -100px;
+  bottom: -180px;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background-color: rgba(65, 159, 119, 0.12);
+  content: "";
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-eyebrow,
+.section-eyebrow {
+  margin: 0 0 10px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+
+.hero-copy h1 {
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(38px, 4vw, 58px);
+  line-height: 1.13;
+  letter-spacing: -0.045em;
+}
+
+.hero-description {
+  margin: 18px 0 28px;
+  color: #4f5d6b;
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.hero-search {
+  display: flex;
+  width: min(650px, 100%);
+  height: 58px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border: 1px solid #cfdbe2;
+  border-radius: 13px;
   background-color: white;
-  color: #222;
+  box-shadow: 0 10px 24px rgba(45, 69, 92, 0.12);
+}
+
+.hero-search:focus-within {
+  border-color: var(--brand);
+  box-shadow:
+    0 0 0 4px rgba(8, 122, 75, 0.1),
+    0 10px 24px rgba(45, 69, 92, 0.12);
+}
+
+.hero-search__icon {
+  color: #65778b;
+  font-size: 28px;
+}
+
+.hero-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  color: var(--text);
   font-size: 16px;
 }
 
-/* 검색창을 클릭했을 때 */
-.search-input:focus {
-  border-color: #555555;
-  outline: none;
+.search-clear-button {
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font-weight: 800;
+  cursor: pointer;
 }
 
-/* 총 개수 문구 */
-.count-text {
-  margin: 20px 0 12px;
-  font-weight: bold;
-}
-
-/* 카드들이 들어갈 영역 */
-.card-list {
-  min-height: 220px;
-  padding: 20px;
-  border: 1px solid #dddddd;
-  border-radius: 10px;
-  background-color: white;
-}
-
-/* 나중에 만들어질 카드 */
-.card {
-  margin-bottom: 12px;
-  padding: 16px;
-  border: 1px solid #eeeeee;
-  border-radius: 8px;
-}
-
-/* 데이터가 없을 때 문구 */
-.empty-message {
-  margin: 70px 0;
-  color: #777777;
-  text-align: center;
-}
-.card-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 20px;
-}
-
-.card {
-  overflow: hidden;
-  border: 1px solid #dddddd;
-  border-radius: 12px;
-  background-color: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.card-image {
-  display: block;
-  width: 100%;
-  height: 200px;
-  object-fit: cover;
-}
-
-.image-placeholder {
+/* 히어로 오른쪽 장식 */
+.hero-visual {
   display: flex;
+  position: relative;
+  z-index: 1;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 200px;
-  background-color: #eeeeee;
-  color: #777777;
+  flex-direction: column;
 }
 
-.card-content {
-  padding: 16px;
+.hero-visual strong {
+  position: relative;
+  z-index: 2;
+  color: rgba(16, 40, 70, 0.84);
+  font-size: clamp(30px, 5vw, 66px);
+  letter-spacing: 0.12em;
 }
 
-.card-title {
-  margin: 0 0 12px;
-  font-size: 20px;
-  line-height: 1.4;
-}
-
-.card-address {
-  margin: 0;
-  color: #555555;
-  line-height: 1.6;
-}
-
-.card-address-detail {
-  margin: 4px 0 0;
-  color: #777777;
-  line-height: 1.6;
-}
-
-.empty-message {
-  grid-column: 1 / -1;
-  padding: 40px;
-  text-align: center;
-  color: #777777;
-}
-
-@media (max-width: 900px) {
-  .card-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 600px) {
-  .card-list {
-    grid-template-columns: 1fr;
-  }
-}
-/* 카테고리 필터 전체 영역 */
-.category-section {
-  margin-top: 28px;
-  margin-bottom: 28px;
-}
-
-/* 유형 선택 제목 */
-.category-heading {
-  margin: 0 0 14px;
-  font-size: 18px;
-}
-
-/* 카테고리 버튼 목록 */
-.category-list {
+.hero-location-mark {
   display: grid;
-  grid-template-columns:
-    repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px;
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 20px;
+  place-items: center;
+  border-radius: 50% 50% 50% 12%;
+  background-color: var(--brand);
+  box-shadow: 0 18px 34px rgba(8, 122, 75, 0.24);
+  transform: rotate(-45deg);
 }
 
-/* 각각의 카테고리 버튼 */
-.category-button {
+.hero-location-mark span {
+  color: white;
+  font-size: 34px;
+  transform: rotate(45deg);
+}
+
+.hero-circle {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.hero-circle--large {
+  width: 270px;
+  height: 270px;
+  background-color: rgba(255, 255, 255, 0.65);
+}
+
+.hero-circle--small {
+  top: 30px;
+  right: 50px;
+  width: 90px;
+  height: 90px;
+  background-color: rgba(69, 152, 205, 0.14);
+}
+
+/* 안내 띠 */
+.feature-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(1420px, calc(100% - 40px));
+  margin: 0 auto 34px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background-color: var(--surface);
+  box-shadow: 0 7px 24px rgba(36, 56, 76, 0.07);
+}
+
+.feature-item {
   display: flex;
+  min-width: 0;
   align-items: center;
-  gap: 8px;
-  min-height: 58px;
-  padding: 12px 14px;
-  border: 1px solid #d8dde6;
-  border-radius: 10px;
-  background-color: #ffffff;
-  color: #263247;
-  font: inherit;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    background-color 0.2s,
-    transform 0.2s;
+  gap: 15px;
+  padding: 20px 25px;
 }
 
-.category-button:hover {
-  border-color: #4f6fdc;
-  transform: translateY(-2px);
+.feature-item + .feature-item {
+  border-left: 1px solid var(--line);
 }
 
-/* 현재 선택된 버튼 */
-.category-button--active {
-  border-color: #315bd6;
-  background-color: #edf2ff;
-  color: #244fc4;
-  font-weight: 700;
+.feature-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border-radius: 13px;
+  background-color: var(--brand-soft);
 }
 
-/* 버튼의 아이콘 */
-.category-icon {
-  font-size: 19px;
+.feature-item strong {
+  font-size: 15px;
 }
 
-/* 버튼의 카테고리명 */
-.category-name {
-  flex: 1;
-  text-align: left;
+.feature-item p {
+  overflow: hidden;
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 버튼의 데이터 개수 */
+/* 관광 정보 본문 */
+.main-content {
+  width: min(1420px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 0 0 70px;
+}
+
+.section-heading {
+  display: flex;
+  margin-bottom: 20px;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.section-heading h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+
+.section-heading p:not(.section-eyebrow) {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.result-count {
+  color: var(--brand);
+}
+
+/* 카테고리 */
+.category-section {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  margin-bottom: 22px;
+  padding-bottom: 4px;
+}
+
+.category-button {
+  display: flex;
+  min-width: max-content;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: var(--surface);
+  color: #344054;
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.category-button:hover {
+  border-color: #8dbba4;
+  transform: translateY(-2px);
+}
+
+.category-button--active {
+  border-color: var(--brand);
+  background-color: var(--brand);
+  color: white;
+  box-shadow: 0 8px 18px rgba(8, 122, 75, 0.18);
+}
+
+.category-name {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .category-count {
-  color: #315bd6;
-  font-weight: 700;
+  color: inherit;
 }
 
-/* 카드 안 카테고리 표시 */
-.card-category {
-  display: inline-block;
-  margin-bottom: 8px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background-color: #edf2ff;
-  color: #315bd6;
-  font-size: 12px;
-  font-weight: 700;
-}
-/* ========================================
-   카드 목록 + 상세보기 최종 배치
-======================================== */
-
-/* 상세 패널을 놓을 공간 확보 */
-.page {
-  max-width: 1280px;
-}
-
-/* 카드 목록과 상세 패널을 좌우로 배치 */
+/* 카드 + 상세 패널 */
 .content-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) 420px;
   align-items: start;
   gap: 28px;
 }
 
-/* 기존 card-list 설정 정리 */
-.content-layout .card-list {
+.card-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
-  min-height: 0;
-  margin-top: 0;
-  padding: 0;
-  border: 0;
-  background-color: transparent;
 }
 
-/* 기존 card 여백 정리 */
-.content-layout .card {
+.place-card {
   overflow: hidden;
-  margin: 0;
-  padding: 0;
-  border: 1px solid #dfe3ea;
-  border-radius: 14px;
-  background-color: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background-color: var(--surface);
+  box-shadow: 0 7px 22px rgba(33, 54, 75, 0.07);
   cursor: pointer;
   transition:
     transform 0.2s ease,
@@ -845,254 +1347,143 @@ console.log('카테고리 정보:', categories)
     box-shadow 0.2s ease;
 }
 
-/* 카드에 마우스를 올렸을 때 */
-.content-layout .card:hover {
+.place-card:hover {
+  border-color: #8dbba4;
+  box-shadow: 0 15px 32px rgba(35, 58, 78, 0.13);
   transform: translateY(-4px);
-  border-color: #839ce8;
-  box-shadow: 0 10px 24px rgba(30, 50, 90, 0.13);
 }
 
-/* 키보드로 카드를 선택할 때 */
-.content-layout .card:focus-visible {
-  outline: 3px solid rgba(49, 91, 214, 0.3);
+.place-card:focus-visible {
+  outline: 4px solid rgba(8, 122, 75, 0.2);
   outline-offset: 3px;
 }
 
-/* 현재 클릭한 카드 */
-.content-layout .card--selected {
-  border-color: #315bd6;
-  box-shadow: 0 0 0 3px rgba(49, 91, 214, 0.16);
+.place-card--selected {
+  border-color: var(--brand);
+  box-shadow:
+    0 0 0 3px rgba(8, 122, 75, 0.12),
+    0 15px 32px rgba(35, 58, 78, 0.13);
 }
 
-/* 카드 이미지 비율 통일 */
-.content-layout .card-image,
-.content-layout .image-placeholder {
+.place-card__media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background-color: #e8edef;
+}
+
+.place-card__media img,
+.image-placeholder {
   width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
+  height: 100%;
 }
 
-.content-layout .card-image {
+.place-card__media img {
   display: block;
   object-fit: cover;
 }
 
-/* 오른쪽 상세 패널 */
-.detail-panel {
-  position: sticky;
-  top: 24px;
-  overflow: hidden;
-  min-height: 430px;
-  border: 1px solid #dfe3ea;
-  border-radius: 16px;
-  background-color: #ffffff;
-  box-shadow: 0 8px 28px rgba(30, 45, 75, 0.09);
+.image-placeholder {
+  display: grid;
+  place-items: center;
+  color: #788692;
 }
 
-/* 상세 패널 위쪽 */
-.detail-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 18px 12px;
+.selected-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background-color: var(--brand);
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
 }
 
-/* 상세 카테고리 */
+.place-card__content {
+  padding: 17px;
+}
+
+.card-category,
 .detail-category {
   display: inline-block;
   padding: 5px 9px;
+  border: 1px solid #bcd8c9;
   border-radius: 999px;
-  background-color: #edf2ff;
-  color: #315bd6;
+  background-color: var(--brand-soft);
+  color: var(--brand);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
-/* 닫기 버튼 */
-.detail-close-button {
-  display: flex;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 50%;
-  background-color: #f0f2f6;
-  color: #555e6b;
-  font-size: 24px;
-  cursor: pointer;
+.place-card h3 {
+  margin: 11px 0 9px;
+  color: var(--navy);
+  font-size: 20px;
+  line-height: 1.35;
 }
 
-.detail-close-button:hover {
-  background-color: #e1e5ec;
-}
-
-/* 상세 이미지 */
-.detail-image,
-.detail-image-placeholder {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
-}
-
-.detail-image {
-  display: block;
-  object-fit: cover;
-}
-
-.detail-image-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #edf0f5;
-  color: #7a8290;
-}
-
-/* 상세 장소명 */
-.detail-title {
+.place-card p {
   margin: 0;
-  padding: 22px 20px 16px;
-  font-size: 24px;
-  line-height: 1.4;
-}
-
-/* 주소 및 전화번호 */
-.detail-information {
-  padding: 0 20px 18px;
-}
-
-.detail-label {
-  display: block;
-  margin-bottom: 6px;
-  color: #315bd6;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.detail-value {
-  margin: 0;
-  color: #48515e;
-  line-height: 1.65;
-}
-
-.detail-address-extra {
-  display: block;
-  margin-top: 3px;
-}
-
-/* 카드를 선택하지 않은 상태 */
-.detail-empty {
-  display: flex;
-  min-height: 430px;
-  padding: 40px 24px;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  color: #6f7784;
-  text-align: center;
-}
-
-.detail-empty-icon {
-  margin-bottom: 14px;
-  font-size: 36px;
-}
-
-.detail-empty strong {
-  color: #303846;
-  font-size: 18px;
-}
-
-.detail-empty p {
-  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
   line-height: 1.6;
 }
 
-/* 화면이 좁으면 상세 패널을 카드 아래로 이동 */
-@media (max-width: 1000px) {
-  .content-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .detail-panel {
-    position: static;
-  }
-}
-
-/* 모바일에서는 카드 한 줄에 하나 */
-@media (max-width: 650px) {
-  .content-layout .card-list {
-    grid-template-columns: 1fr;
-  }
-}
-/* 카드 목록과 지도 상세 패널 */
-.content-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 460px;
-  align-items: start;
-  gap: 28px;
+.place-card p > span:first-child {
+  margin-right: 5px;
+  color: var(--brand);
+  font-size: 9px;
 }
 
 /* 상세 패널 */
 .detail-panel {
   position: sticky;
-  top: 24px;
+  top: 90px;
   overflow: hidden;
-  min-height: 520px;
-  border: 1px solid #dfe3ea;
-  border-radius: 16px;
-  background-color: #ffffff;
-  box-shadow: 0 8px 28px rgba(30, 45, 75, 0.09);
+  min-height: 570px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background-color: var(--surface);
+  box-shadow: var(--shadow);
 }
 
-/* 지도 위쪽 */
 .detail-header {
   display: flex;
+  min-height: 58px;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-}
-
-.detail-category {
-  padding: 5px 9px;
-  border-radius: 999px;
-  background-color: #edf2ff;
-  color: #315bd6;
-  font-size: 12px;
-  font-weight: 700;
+  padding: 12px 16px;
 }
 
 .detail-close-button {
-  display: flex;
+  display: grid;
   width: 34px;
   height: 34px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
+  place-items: center;
   border: 0;
   border-radius: 50%;
-  background-color: #f0f2f6;
-  color: #555e6b;
-  font-size: 24px;
+  background-color: #f0f3f5;
+  color: #4b5865;
+  font-size: 23px;
   cursor: pointer;
 }
 
-/* Leaflet 지도가 표시될 영역 */
 .detail-map {
   width: 100%;
-  height: 360px;
+  height: 310px;
   background-color: #e8ecef;
 }
 
-/* 지도 아래 장소 정보 */
-.detail-map-content {
-  padding: 20px;
+.detail-body {
+  padding: 22px;
 }
 
-.detail-title {
-  margin: 0 0 20px;
-  font-size: 24px;
-  line-height: 1.4;
+.detail-body h2 {
+  margin: 0 0 22px;
+  color: var(--navy);
+  font-size: 26px;
+  line-height: 1.35;
 }
 
 .detail-information {
@@ -1102,74 +1493,107 @@ console.log('카테고리 정보:', categories)
 .detail-label {
   display: block;
   margin-bottom: 6px;
-  color: #315bd6;
+  color: var(--brand);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 900;
 }
 
-.detail-value {
+.detail-information p {
   margin: 0;
-  color: #48515e;
+  color: #4e5a67;
   line-height: 1.65;
 }
 
-.detail-address-extra {
+.detail-information p span {
   display: block;
-  margin-top: 3px;
 }
 
-/* 큰 지도 보기 버튼 */
 .open-map-button {
   display: block;
   margin-top: 24px;
-  padding: 12px 16px;
-  border-radius: 9px;
-  background-color: #315bd6;
-  color: #ffffff;
-  font-weight: 700;
+  padding: 14px;
+  border-radius: 10px;
+  background-color: var(--brand);
+  color: white;
+  font-weight: 900;
   text-align: center;
   text-decoration: none;
 }
 
-/* 지도 오류 */
+.open-map-button:hover {
+  background-color: var(--brand-dark);
+}
+
 .map-error-message {
   margin: 14px;
   padding: 12px;
   border-radius: 8px;
-  background-color: #fff1f1;
+  background-color: #fff0f0;
   color: #b42318;
-  line-height: 1.5;
 }
 
-/* 아무 장소도 선택하지 않았을 때 */
 .detail-empty {
   display: flex;
-  min-height: 520px;
-  padding: 40px 24px;
+  min-height: 570px;
+  padding: 40px;
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  color: #6f7784;
+  color: var(--muted);
   text-align: center;
 }
 
-.detail-empty-icon {
+.detail-empty > span {
   margin-bottom: 14px;
-  font-size: 38px;
+  font-size: 42px;
 }
 
 .detail-empty strong {
-  color: #303846;
+  color: var(--navy);
   font-size: 18px;
 }
 
 .detail-empty p {
   margin: 10px 0 0;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
-/* 화면이 좁아지면 지도 상세를 아래로 이동 */
-@media (max-width: 1050px) {
+.empty-message {
+  grid-column: 1 / -1;
+  padding: 80px 30px;
+  border: 1px dashed #b8c5cd;
+  border-radius: 15px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty-message strong {
+  color: var(--navy);
+  font-size: 18px;
+}
+
+/* 하단 */
+.site-footer {
+  display: flex;
+  min-height: 100px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  background-color: white;
+  color: var(--muted);
+}
+
+.site-footer strong {
+  color: var(--brand);
+}
+
+/* 반응형 */
+@media (max-width: 1100px) {
+  .main-nav {
+    gap: 22px;
+  }
+
   .content-layout {
     grid-template-columns: 1fr;
   }
@@ -1177,5 +1601,105 @@ console.log('카테고리 정보:', categories)
   .detail-panel {
     position: static;
   }
+}
+
+@media (max-width: 800px) {
+  .site-header__inner,
+  .hero-section,
+  .feature-strip,
+  .main-content {
+    width: min(100% - 24px, 1420px);
+  }
+
+  .main-nav {
+    display: none;
+  }
+
+  .hero-section {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    padding: 36px 26px;
+  }
+
+  .hero-visual {
+    display: none;
+  }
+
+  .feature-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-item + .feature-item {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .card-list {
+    grid-template-columns: 1fr;
+  }
+}
+/* 페이지네이션 */
+.pagination {
+  grid-column: 1 / -1;
+  display: flex;
+  margin-top: 18px;
+  padding: 24px 0 8px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pagination-button {
+  display: grid;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 12px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background-color: #ffffff;
+  color: #344054;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.pagination-button:hover:not(:disabled) {
+  border-color: var(--brand);
+  color: var(--brand);
+  transform: translateY(-2px);
+}
+
+.pagination-button--active {
+  border-color: var(--brand);
+  background-color: var(--brand);
+  color: #ffffff;
+}
+
+.pagination-button--wide {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.pagination-button:disabled {
+  background-color: #f3f5f7;
+  color: #a3abb5;
+  cursor: not-allowed;
+}
+
+.pagination-ellipsis {
+  padding: 0 3px;
+  color: #7a8593;
+  font-weight: 700;
 }
 </style>
