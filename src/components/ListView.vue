@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { storageService } from '../utils/storage';
-import Pagination from './Pagination.vue';
-import type { Post } from '../types/index';
+import Pagination from './pagination.vue';
 
 const emit = defineEmits<{
   'view-detail': [postId: string];
