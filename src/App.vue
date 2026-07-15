@@ -1,5 +1,14 @@
 <script setup>
-import { computed, ref } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
+
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 
 import touristData from '../data/대전_충청권_관광지.json'
 import leisureData from '../data/대전_충청권_레포츠.json'
@@ -89,6 +98,120 @@ const selectPlace = (place) => {
 const closeDetail = () => {
   selectedPlace.value = null
 }
+// 지도가 그려질 HTML 요소
+const mapContainer = ref(null)
+
+// 지도 오류 메시지
+const mapError = ref('')
+
+// 만들어진 Leaflet 지도
+let detailMap = null
+
+// 기존 지도 제거
+const removeDetailMap = () => {
+  if (detailMap) {
+    detailMap.remove()
+    detailMap = null
+  }
+}
+
+// 선택된 장소의 지도 만들기
+const drawSelectedPlaceMap = async (place) => {
+  mapError.value = ''
+
+  // v-if로 지도 영역이 만들어질 때까지 기다림
+  await nextTick()
+
+  // 이전에 만든 지도가 있다면 제거
+  removeDetailMap()
+
+  // TourAPI 데이터에서 mapy는 위도, mapx는 경도
+  const latitude = Number(place.mapy)
+  const longitude = Number(place.mapx)
+
+  // 좌표가 없거나 올바른 숫자가 아닐 때
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    mapError.value =
+      '이 장소에는 지도 좌표 정보가 없습니다.'
+
+    return
+  }
+
+  if (!mapContainer.value) {
+    mapError.value =
+      '지도를 표시할 영역을 찾지 못했습니다.'
+
+    return
+  }
+
+  // 지도 생성
+  detailMap = L.map(mapContainer.value).setView(
+    [latitude, longitude],
+    15,
+  )
+
+  // OpenStreetMap 지도 타일 추가
+  L.tileLayer(
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">' +
+        'OpenStreetMap</a> contributors',
+    },
+  ).addTo(detailMap)
+
+  // 선택한 위치 표시
+  L.circleMarker([latitude, longitude], {
+    radius: 10,
+    weight: 3,
+    fillOpacity: 0.85,
+  }).addTo(detailMap)
+
+  // 화면 크기를 다시 계산
+  requestAnimationFrame(() => {
+    detailMap?.invalidateSize()
+  })
+}
+
+// 카드를 클릭해 선택 장소가 바뀔 때마다 지도 갱신
+watch(selectedPlace, async (place) => {
+  if (!place) {
+    removeDetailMap()
+    return
+  }
+
+  await drawSelectedPlaceMap(place)
+})
+
+// OpenStreetMap 홈페이지에서 크게 보기
+const osmMapLink = computed(() => {
+  const place = selectedPlace.value
+
+  const latitude = Number(place?.mapy)
+  const longitude = Number(place?.mapx)
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    return ''
+  }
+
+  return (
+    `https://www.openstreetmap.org/` +
+    `?mlat=${latitude}&mlon=${longitude}` +
+    `#map=16/${latitude}/${longitude}`
+  )
+})
+
+// App.vue가 종료될 때 지도 제거
+onBeforeUnmount(() => {
+  removeDetailMap()
+})
 
 // 카테고리를 변경할 때 상세보기도 닫기
 const changeCategory = (categoryId) => {
@@ -115,33 +238,108 @@ const selectedCategoryLabel = computed(() => {
 })
 
 // 선택한 카테고리와 검색어에 맞는 데이터만 추출
+// 한글 초성 목록
+const CHOSEONG_LIST = [
+  'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ',
+  'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ',
+  'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ',
+  'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+]
+
+// 한글 문장을 초성 문자열로 변환
+const getChoseong = (value) => {
+  const text = String(value ?? '')
+
+  return Array.from(text)
+    .map((character) => {
+      const characterCode = character.charCodeAt(0)
+
+      // 한글 완성형 범위: 가 ~ 힣
+      if (
+        characterCode >= 0xac00 &&
+        characterCode <= 0xd7a3
+      ) {
+        const choseongIndex = Math.floor(
+          (characterCode - 0xac00) / 588,
+        )
+
+        return CHOSEONG_LIST[choseongIndex]
+      }
+
+      // 한글이 아니면 원래 글자를 유지
+      return character
+    })
+    .join('')
+}
+
+// 검색할 때 띄어쓰기와 영문 대소문자 차이를 제거
+const normalizeForSearch = (value) =>
+  String(value ?? '')
+    .toLowerCase()
+    .replace(/\s+/g, '')
+
+// 검색어가 초성으로만 이루어졌는지 확인
+const isChoseongSearch = (value) =>
+  /^[ㄱ-ㅎ]+$/.test(value)
+// 선택한 카테고리와 검색어에 맞는 데이터만 추출
 const cards = computed(() => {
-  const keyword = searchText.value.trim().toLowerCase()
+  // 검색어의 띄어쓰기 제거
+  const keyword = normalizeForSearch(searchText.value)
 
   return allCards.filter((item) => {
-    // 현재 선택된 카테고리인지 확인
+    // 선택한 카테고리가 아니면 제외
     const matchesCategory =
       item.category === selectedCategory.value
 
-    // 검색어가 없다면 검색 조건은 통과
-    if (!keyword) {
-      return matchesCategory
+    if (!matchesCategory) {
+      return false
     }
 
-    // 제목과 주소를 합쳐서 검색
-    const searchableText = [
-      item.title,
-      item.addr1,
-      item.addr2,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
+    // 검색어가 없으면 해당 카테고리 데이터를 모두 표시
+    if (!keyword) {
+      return true
+    }
 
-    const matchesSearch =
+    // 장소명·주소·전화번호를 일반 검색용 문자열로 합침
+    const searchableText = normalizeForSearch(
+      [
+        item.title,
+        item.addr1,
+        item.addr2,
+        item.tel,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+
+    // 일반 문자 검색
+    const matchesNormalSearch =
       searchableText.includes(keyword)
 
-    return matchesCategory && matchesSearch
+    if (matchesNormalSearch) {
+      return true
+    }
+
+    // 입력값이 초성만으로 이루어지지 않았다면 여기서 종료
+    if (!isChoseongSearch(keyword)) {
+      return false
+    }
+
+    // 장소명과 주소를 초성으로 변환
+    const choseongText = normalizeForSearch(
+      getChoseong(
+        [
+          item.title,
+          item.addr1,
+          item.addr2,
+        ]
+          .filter(Boolean)
+          .join(' '),
+      ),
+    )
+
+    // 초성 검색 결과 반환
+    return choseongText.includes(keyword)
   })
 })
 
@@ -267,51 +465,54 @@ console.log('카테고리 정보:', categories)
     </p>
   </section>
 
-  <!-- 오른쪽: 상세보기 -->
-  <aside class="detail-panel">
-    <!-- 카드를 선택한 경우 -->
-    <template v-if="selectedPlace">
-      <div class="detail-header">
-        <span class="detail-category">
-          {{ selectedPlace.categoryLabel }}
-        </span>
+  <!-- 오른쪽: 지도 기반 상세보기 -->
+<aside class="detail-panel">
+  <!-- 장소를 선택한 경우 -->
+  <template v-if="selectedPlace">
+    <div class="detail-header">
+      <span class="detail-category">
+        {{ selectedPlace.categoryLabel }}
+      </span>
 
-        <button
-          type="button"
-          class="detail-close-button"
-          aria-label="상세보기 닫기"
-          @click="closeDetail"
-        >
-          ×
-        </button>
-      </div>
-
-      <!-- 상세 이미지 -->
-      <img
-        v-if="selectedPlace.firstimage || selectedPlace.firstimage2"
-        :src="selectedPlace.firstimage || selectedPlace.firstimage2"
-        :alt="selectedPlace.title"
-        class="detail-image"
-      />
-
-      <div
-        v-else
-        class="detail-image-placeholder"
+      <button
+        type="button"
+        class="detail-close-button"
+        aria-label="상세보기 닫기"
+        @click="closeDetail"
       >
-        이미지 없음
-      </div>
+        ×
+      </button>
+    </div>
 
-      <!-- 상세 장소명 -->
+    <!-- OpenStreetMap 지도 -->
+    <div
+      ref="mapContainer"
+      class="detail-map"
+      aria-label="선택한 장소 지도"
+    ></div>
+
+    <!-- 좌표가 없거나 지도 생성에 실패한 경우 -->
+    <p
+      v-if="mapError"
+      class="map-error-message"
+    >
+      {{ mapError }}
+    </p>
+
+    <!-- 장소 정보 -->
+    <div class="detail-map-content">
       <h2 class="detail-title">
         {{ selectedPlace.title || '이름 없음' }}
       </h2>
 
-      <!-- 상세 주소 -->
       <div class="detail-information">
         <span class="detail-label">주소</span>
 
         <p class="detail-value">
-          {{ selectedPlace.addr1 || '주소 정보 없음' }}
+          {{
+            selectedPlace.addr1 ||
+            '주소 정보 없음'
+          }}
 
           <span
             v-if="selectedPlace.addr2"
@@ -322,31 +523,44 @@ console.log('카테고리 정보:', categories)
         </p>
       </div>
 
-      <!-- 상세 전화번호 -->
       <div class="detail-information">
         <span class="detail-label">전화번호</span>
 
         <p class="detail-value">
-          {{ selectedPlace.tel || '전화번호 정보 없음' }}
+          {{
+            selectedPlace.tel ||
+            '전화번호 정보 없음'
+          }}
         </p>
       </div>
-    </template>
 
-    <!-- 아직 카드를 선택하지 않은 경우 -->
-    <div
-      v-else
-      class="detail-empty"
-    >
-      <span class="detail-empty-icon">🔎</span>
-
-      <strong>장소를 선택해 주세요</strong>
-
-      <p>
-        왼쪽의 카드를 클릭하면<br />
-        상세정보가 여기에 표시됩니다.
-      </p>
+      <a
+        v-if="osmMapLink"
+        :href="osmMapLink"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="open-map-button"
+      >
+        큰 지도에서 보기
+      </a>
     </div>
-  </aside>
+  </template>
+
+  <!-- 아무 장소도 선택하지 않은 경우 -->
+  <div
+    v-else
+    class="detail-empty"
+  >
+    <span class="detail-empty-icon">🗺️</span>
+
+    <strong>장소를 선택해 주세요</strong>
+
+    <p>
+      카드를 클릭하면 이곳에<br />
+      지도와 상세정보가 표시됩니다.
+    </p>
+  </div>
+</aside>
 </section>
   </main>
 </template>
@@ -809,6 +1023,159 @@ console.log('카테고리 정보:', categories)
 @media (max-width: 650px) {
   .content-layout .card-list {
     grid-template-columns: 1fr;
+  }
+}
+/* 카드 목록과 지도 상세 패널 */
+.content-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 460px;
+  align-items: start;
+  gap: 28px;
+}
+
+/* 상세 패널 */
+.detail-panel {
+  position: sticky;
+  top: 24px;
+  overflow: hidden;
+  min-height: 520px;
+  border: 1px solid #dfe3ea;
+  border-radius: 16px;
+  background-color: #ffffff;
+  box-shadow: 0 8px 28px rgba(30, 45, 75, 0.09);
+}
+
+/* 지도 위쪽 */
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.detail-category {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background-color: #edf2ff;
+  color: #315bd6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detail-close-button {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background-color: #f0f2f6;
+  color: #555e6b;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+/* Leaflet 지도가 표시될 영역 */
+.detail-map {
+  width: 100%;
+  height: 360px;
+  background-color: #e8ecef;
+}
+
+/* 지도 아래 장소 정보 */
+.detail-map-content {
+  padding: 20px;
+}
+
+.detail-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+.detail-information {
+  margin-bottom: 18px;
+}
+
+.detail-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #315bd6;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.detail-value {
+  margin: 0;
+  color: #48515e;
+  line-height: 1.65;
+}
+
+.detail-address-extra {
+  display: block;
+  margin-top: 3px;
+}
+
+/* 큰 지도 보기 버튼 */
+.open-map-button {
+  display: block;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border-radius: 9px;
+  background-color: #315bd6;
+  color: #ffffff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* 지도 오류 */
+.map-error-message {
+  margin: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background-color: #fff1f1;
+  color: #b42318;
+  line-height: 1.5;
+}
+
+/* 아무 장소도 선택하지 않았을 때 */
+.detail-empty {
+  display: flex;
+  min-height: 520px;
+  padding: 40px 24px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: #6f7784;
+  text-align: center;
+}
+
+.detail-empty-icon {
+  margin-bottom: 14px;
+  font-size: 38px;
+}
+
+.detail-empty strong {
+  color: #303846;
+  font-size: 18px;
+}
+
+.detail-empty p {
+  margin: 10px 0 0;
+  line-height: 1.6;
+}
+
+/* 화면이 좁아지면 지도 상세를 아래로 이동 */
+@media (max-width: 1050px) {
+  .content-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-panel {
+    position: static;
   }
 }
 </style>
