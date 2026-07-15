@@ -1,4 +1,5 @@
 <script setup lang="ts">
+
 import { ref, onMounted } from 'vue';
 import ListView from './components/ListView.vue';
 import DetailView from './components/DetailView.vue';
