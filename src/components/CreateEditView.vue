@@ -19,13 +19,17 @@ const emit = defineEmits<{
 const form = ref({
   title: '',
   content: '',
-  password: ''
+  password: '',
+  category: '자유게시판',
+  tags: ''
 });
 
 const errors = ref({
   title: '',
   content: '',
-  password: ''
+  password: '',
+  category: '',
+  tags: ''
 });
 
 const isSubmitting = ref(false);
@@ -34,7 +38,7 @@ const existingPost = ref<Post | null>(null);
 const isEditMode = computed(() => props.mode === 'edit');
 
 const validateForm = (): boolean => {
-  errors.value = { title: '', content: '', password: '' };
+  errors.value = { title: '', content: '', password: '', category: '', tags: '' };
   let isValid = true;
 
   if (!form.value.title.trim()) {
@@ -56,10 +60,18 @@ const validateForm = (): boolean => {
   return isValid;
 };
 
+const parseTags = (tagsStr: string): string[] => {
+  return tagsStr
+    .split(/[\s,]+/)
+    .map(t => t.trim().replace(/^#+/, ''))
+    .filter(t => t.length > 0);
+};
+
 const handleSubmit = async () => {
   if (!validateForm()) return;
 
   isSubmitting.value = true;
+  const parsedTags = parseTags(form.value.tags);
 
   try {
     if (isEditMode.value && props.postId && existingPost.value) {
@@ -67,7 +79,10 @@ const handleSubmit = async () => {
       const updated = storageService.updatePost(props.postId, {
         title: form.value.title,
         content: form.value.content,
-        password: passwordService.hashPassword(form.value.password)
+        password: passwordService.hashPassword(form.value.password),
+        category: form.value.category,
+        tags: parsedTags,
+        updatedAt: new Date().toISOString()
       });
 
       if (updated) {
@@ -84,7 +99,9 @@ const handleSubmit = async () => {
         password: passwordService.hashPassword(form.value.password),
         createdAt: new Date().toISOString(),
         views: 0,
-        likes: 0
+        likes: 0,
+        category: form.value.category,
+        tags: parsedTags
       });
 
       alert('게시글이 작성되었습니다');
@@ -114,6 +131,8 @@ onMounted(() => {
     if (existingPost.value) {
       form.value.title = existingPost.value.title;
       form.value.content = existingPost.value.content;
+      form.value.category = existingPost.value.category || '자유게시판';
+      form.value.tags = existingPost.value.tags ? existingPost.value.tags.map(t => '#' + t).join(' ') : '';
       // 비밀번호는 표시하지 않음 (새로 입력 필요)
     }
   }
@@ -174,6 +193,34 @@ onMounted(() => {
           <p v-if="isEditMode" class="password-note">
             ⓘ 수정/삭제 시 필요한 비밀번호를 다시 입력하세요
           </p>
+        </div>
+
+        <!-- 카테고리 선택 -->
+        <div class="form-group">
+          <label for="category" class="form-label">카테고리</label>
+          <select
+            id="category"
+            v-model="form.category"
+            class="form-input"
+          >
+            <option value="공지사항">공지사항</option>
+            <option value="자유게시판">자유게시판</option>
+            <option value="질문답변">질문답변</option>
+            <option value="정보공유">정보공유</option>
+          </select>
+        </div>
+
+        <!-- 태그 입력 -->
+        <div class="form-group">
+          <label for="tags" class="form-label">태그</label>
+          <input
+            id="tags"
+            v-model="form.tags"
+            type="text"
+            placeholder="태그 입력 (공백이나 쉼표로 구분, 예: #대전 #맛집 #축제)"
+            class="form-input"
+          />
+          <p class="password-note">ⓘ 태그는 공백이나 쉼표로 구분하여 입력할 수 있습니다.</p>
         </div>
 
         <!-- 버튼 -->

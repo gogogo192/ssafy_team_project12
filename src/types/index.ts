@@ -4,8 +4,11 @@ export interface Post {
   content: string;
   password: string; // 암호화된 비밀번호
   createdAt: string; // ISO 형식
+  updatedAt?: string; // 수정일
   views: number;
   likes: number;
+  category?: string; // 카테고리
+  tags?: string[]; // 태그 배열
 }
 
 export interface PostState {

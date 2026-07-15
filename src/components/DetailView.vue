@@ -19,6 +19,7 @@ const post = ref<Post | null>(null);
 const showPasswordModal = ref(false);
 const passwordModalAction = ref<'edit' | 'delete'>('edit');
 const likedPosts = ref<Set<string>>(new Set());
+const isBookmarked = ref(false);
 
 const hasLiked = computed(() => {
   return likedPosts.value.has(props.postId);
@@ -43,13 +44,50 @@ const loadPost = () => {
 };
 
 const handleLike = () => {
-  if (!hasLiked.value) {
+  if (hasLiked.value) {
+    storageService.decrementLikes(props.postId);
+    likedPosts.value.delete(props.postId);
+    if (post.value) {
+      post.value.likes = Math.max(0, (post.value.likes || 0) - 1);
+    }
+  } else {
     storageService.incrementLikes(props.postId);
     likedPosts.value.add(props.postId);
     if (post.value) {
       post.value.likes = (post.value.likes || 0) + 1;
     }
   }
+  sessionStorage.setItem('liked_posts', JSON.stringify(Array.from(likedPosts.value)));
+};
+
+const checkIfBookmarked = () => {
+  const bookmarksStr = localStorage.getItem('bookmarked_posts');
+  if (bookmarksStr) {
+    const bookmarks = JSON.parse(bookmarksStr) as string[];
+    isBookmarked.value = bookmarks.includes(props.postId);
+  } else {
+    isBookmarked.value = false;
+  }
+};
+
+const handleBookmark = () => {
+  const bookmarksStr = localStorage.getItem('bookmarked_posts');
+  let bookmarks: string[] = bookmarksStr ? JSON.parse(bookmarksStr) : [];
+  
+  if (isBookmarked.value) {
+    bookmarks = bookmarks.filter(id => id !== props.postId);
+    isBookmarked.value = false;
+  } else {
+    bookmarks.push(props.postId);
+    isBookmarked.value = true;
+  }
+  
+  localStorage.setItem('bookmarked_posts', JSON.stringify(bookmarks));
+};
+
+const handleTagClick = (tag: string) => {
+  sessionStorage.setItem('filter_tag', '#' + tag);
+  emit('back');
 };
 
 const openPasswordModal = (action: 'edit' | 'delete') => {
@@ -85,6 +123,7 @@ onMounted(() => {
   if (likedData) {
     likedPosts.value = new Set(JSON.parse(likedData));
   }
+  checkIfBookmarked();
 });
 </script>
 
@@ -95,6 +134,9 @@ onMounted(() => {
       <div class="detail-header">
         <button class="back-btn" @click="emit('back')">← 돌아가기</button>
         <div class="header-actions">
+          <button class="action-btn bookmark-btn" :class="{ bookmarked: isBookmarked }" @click="handleBookmark">
+            {{ isBookmarked ? '⭐ 북마크됨' : '☆ 북마크' }}
+          </button>
           <button class="action-btn edit-btn" @click="openPasswordModal('edit')">
             ✏️ 수정
           </button>
@@ -111,10 +153,28 @@ onMounted(() => {
         <div class="detail-meta">
           <span class="meta-item">{{ formatDate(post.createdAt) }}</span>
           <span class="meta-divider">|</span>
+          <span v-if="post.category" class="meta-item category-badge">📁 {{ post.category }}</span>
+          <span v-if="post.category" class="meta-divider">|</span>
           <span class="meta-item">👁️ {{ post.views }} 조회</span>
           <span class="meta-divider">|</span>
           <span class="meta-item">❤️ {{ post.likes }} 좋아요</span>
         </div>
+
+        <!-- 태그 리스트 -->
+        <div v-if="post.tags && post.tags.length > 0" class="detail-tags">
+          <span
+            v-for="tag in post.tags"
+            :key="tag"
+            class="tag-badge"
+            @click="handleTagClick(tag)"
+          >
+            #{{ tag }}
+          </span>
+        </div>
+
+        <p v-if="post.updatedAt && post.updatedAt !== post.createdAt" class="detail-updated">
+          수정됨: {{ formatDate(post.updatedAt) }}
+        </p>
 
         <div class="detail-divider"></div>
 
@@ -172,7 +232,48 @@ onMounted(() => {
   background: white;
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.bookmark-btn {
+  background: #f1c40f;
+  color: white;
+}
+
+.bookmark-btn:hover {
+  background: #f39c12;
+  transform: translateY(-2px);
+}
+
+.bookmark-btn.bookmarked {
+  background: #f39c12;
+  border: 1px solid #d35400;
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.2rem 0 0.5rem 0;
+}
+
+.tag-badge {
+  background: #e0f2fe;
+  color: #0284c7;
+  padding: 0.3rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tag-badge:hover {
+  background: #0284c7;
+  color: white;
+  transform: translateY(-1px);
 }
 
 .detail-header {
@@ -262,6 +363,21 @@ onMounted(() => {
   height: 1px;
   background: #f0f0f0;
   margin: 1.5rem 0;
+}
+
+.detail-updated {
+  font-size: 0.85rem;
+  color: #999;
+  font-style: italic;
+  margin-bottom: 1rem;
+}
+
+.category-badge {
+  background: #e8e8ff;
+  color: #667eea;
+  padding: 0.2rem 0.5rem;
+  border-radius: 3px;
+  font-size: 0.85rem;
 }
 
 .detail-content {

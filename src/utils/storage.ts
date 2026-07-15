@@ -97,6 +97,20 @@ export const storageService = {
   },
 
   /**
+   * 좋아요 감소
+   */
+  decrementLikes(id: string): boolean {
+    const posts = this.getAllPosts();
+    const post = posts.find(p => p.id === id);
+    
+    if (!post) return false;
+    
+    post.likes = Math.max(0, (post.likes || 0) - 1);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+    return true;
+  },
+
+  /**
    * 페이지 단위 게시글 조회
    */
   getPostsByPage(page: number, itemsPerPage: number = 10): {
@@ -115,7 +129,7 @@ export const storageService = {
   },
 
   /**
-   * 제목/내용 검색
+   * 제목/내용/태그 검색
    */
   searchPosts(keyword: string): Post[] {
     const posts = this.getAllPosts();
@@ -124,7 +138,8 @@ export const storageService = {
     return posts.filter(
       post =>
         post.title.toLowerCase().includes(lowerKeyword) ||
-        post.content.toLowerCase().includes(lowerKeyword)
+        post.content.toLowerCase().includes(lowerKeyword) ||
+        (post.tags && post.tags.some(tag => tag.toLowerCase().includes(lowerKeyword)))
     );
   },
 
@@ -147,7 +162,9 @@ export const storageService = {
         password: btoa('1234'),
         createdAt: new Date().toISOString(),
         views: 5,
-        likes: 2
+        likes: 2,
+        category: '공지사항',
+        tags: ['공지', '안내', '첫글']
       },
       {
         id: '2',
@@ -156,7 +173,9 @@ export const storageService = {
         password: btoa('5678'),
         createdAt: new Date().toISOString(),
         views: 3,
-        likes: 1
+        likes: 1,
+        category: '자유게시판',
+        tags: ['테스트', '일상']
       }
     ];
     localStorage.setItem(STORAGE_KEY, JSON.stringify(samplePosts));

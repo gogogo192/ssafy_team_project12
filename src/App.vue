@@ -47,7 +47,9 @@ onMounted(() => {
 <template>
   <div id="app" class="app-container">
     <header class="app-header">
-      <h1 @click="goToList" class="logo">📋 게시판</h1>
+      <div class="header-content">
+        <h1 @click="goToList" class="logo">📋 LocalHub 게시판</h1>
+      </div>
     </header>
 
     <main class="app-main">
@@ -95,29 +97,38 @@ onMounted(() => {
 
 .app-container {
   min-height: 100vh;
-  background-color: #f5f5f5;
+  background-color: #f8fafc;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 .app-header {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
-  padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 1.5rem 1rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.header-content {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
 }
 
 .logo {
   font-size: 1.8rem;
   cursor: pointer;
   transition: transform 0.2s;
+  font-weight: 800;
+  letter-spacing: -0.5px;
 }
 
 .logo:hover {
-  transform: scale(1.05);
+  transform: scale(1.02);
 }
 
 .app-main {
-  max-width: 1200px;
+  max-width: 900px;
   margin: 0 auto;
   padding: 2rem 1rem;
 }
