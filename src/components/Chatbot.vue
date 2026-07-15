@@ -1,6 +1,6 @@
 <template>
   <div class="chatbot-container">
-    <h2>🤖 대전·충청권 관광 안내 챗봇</h2>
+    <h2>🤖 대전·충청권 맛집 안내 챗봇 ({{ modelName }})</h2>
     <p class="intro">
       질문하면 로컬 JSON 데이터를 기반으로 답변하며, 시스템에 설정된 OpenAI API를 통해 스마트하게 추천을 제공합니다.
     </p>
@@ -13,17 +13,17 @@
       <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role]">
         <template v-if="msg.role !== 'system'">
           <strong>{{ msg.role === 'user' ? '👤 나' : '🤖 AI' }}:</strong>
-          <p>{{ msg.content }}</p>
+          <p class="message-content">{{ msg.content }}</p>
         </template>
       </div>
-      <div v-if="isLoading" class="loading">AI가 생각 중입니다...</div>
+      <div v-if="isLoading" class="loading">AI가 답변을 생각 중입니다...</div>
     </div>
 
     <form @submit.prevent="handleSend" class="input-form">
       <input
         v-model="userInput"
         type="text"
-        placeholder="관광지, 맛집, 축제, 장소명을 물어보세요!"
+        placeholder="맛있는 가게나 음식을 물어보세요! (예: 칼국수 집 추천해줘)"
         :disabled="isLoading"
       />
       <button type="submit" :disabled="isLoading || !userInput.trim()">전송</button>
@@ -32,49 +32,30 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useChatbot } from '../composables/userChatbot.ts';
+import { ref } from 'vue';
+import { useChatbot } from '../composables/userChatbot.ts'; 
 
-type TourApiDataset = {
-  region: string;
-  contentType: string;
-  contentTypeId: string | number;
-  total: number;
-  items: Array<Record<string, any>>;
-};
+// 💡 메인 폴더의 data 폴더 내에 있는 맛집 JSON 데이터 직접 import
+import rawRestaurantData from '../../data/대전_충청권_음식점.json';
 
-// 1. 빌드 타임에 JSON 모듈 가져오기
-const datasetModules = import.meta.glob('../../data/*.json', { eager: true }) as Record<
-  string,
-  TourApiDataset | { default?: TourApiDataset }
->;
+// 사용 중인 모델명 표시용 (디버깅 지원)
+const modelName = import.meta.env.VITE_OPENAI_MODEL || 'gpt-5-mini';
 
-// 2. 데이터를 안전하게 파싱하여 구조화 (computed로 감싸 변경 감지가 가능하게 처리)
-const localData = computed(() => {
-  const datasets = Object.values(datasetModules)
-    .map((module) => {
-      if ('default' in module && module.default) {
-        return module.default;
-      }
-      return module as TourApiDataset;
-    })
-    .filter((dataset): dataset is TourApiDataset => Boolean(dataset) && Array.isArray(dataset.items));
-
-  return { datasets };
+// 💡 수입한 JSON 데이터를 챗봇 훅 규격인 { datasets: [...] } 형태로 가공하여 반응형 변수로 감싸기
+const localData = ref({
+  datasets: [rawRestaurantData]
 });
 
-// 3. 데이터의 반응형을 유지하기 위해 훅에 전달
-const { messages, isLoading, errorMessage, sendMessage } = useChatbot(() => localData.value);
+// 💡 반응형 구조가 보장된 상태로 훅에 주입합니다.
+const { messages, isLoading, errorMessage, sendMessage } = useChatbot(localData);
 const userInput = ref('');
 
-// 4. .env 파일에 등록된 값을 바로 읽어서 호출에 사용
 const handleSend = async () => {
   if (!userInput.value.trim()) return;
 
   const textToSend = userInput.value;
   userInput.value = '';
 
-  // 쳇봇 자체에서는 인자를 넘기지 않고 sendMessage 내부에서 환경 변수를 탐색하도록 맡깁니다.
   await sendMessage(textToSend);
 };
 </script>
@@ -126,6 +107,11 @@ const handleSend = async () => {
 .message.assistant {
   background-color: #f5f5f5;
   align-self: flex-start;
+}
+
+.message-content {
+  white-space: pre-wrap; /* 줄바꿈 및 마크다운 줄바꿈 규칙 지원 */
+  margin: 5px 0 0;
 }
 
 .error-banner {
