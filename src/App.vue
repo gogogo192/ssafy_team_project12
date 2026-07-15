@@ -76,6 +76,26 @@ const categories = categorySources.map((category) => ({
 // 처음 화면에서 선택될 카테고리
 const selectedCategory = ref('tourist')
 
+// 사용자가 클릭한 장소의 정보를 저장
+// 아직 아무 카드도 선택하지 않았으므로 null
+const selectedPlace = ref(null)
+
+// 카드를 클릭했을 때 실행
+const selectPlace = (place) => {
+  selectedPlace.value = place
+}
+
+// 상세보기 닫기
+const closeDetail = () => {
+  selectedPlace.value = null
+}
+
+// 카테고리를 변경할 때 상세보기도 닫기
+const changeCategory = (categoryId) => {
+  selectedCategory.value = categoryId
+  selectedPlace.value = null
+}
+
 // 모든 JSON 데이터를 하나로 합치면서 카테고리 정보를 추가
 const allCards = categorySources.flatMap((category) =>
   category.items.map((item) => ({
@@ -158,7 +178,7 @@ console.log('카테고리 정보:', categories)
         'category-button--active':
           selectedCategory === category.id,
       }"
-      @click="selectedCategory = category.id"
+      @click="changeCategory(category.id)"
     >
       <span class="category-icon">
         {{ category.icon }}
@@ -175,59 +195,158 @@ console.log('카테고리 정보:', categories)
   </div>
 </section>
     <!-- 3. 총 개수 -->
-    <p class="count-text">
-  {{ selectedCategoryLabel }}
-  {{ cards.length }}개
+    <!-- 현재 표시 중인 데이터 개수 -->
+<p class="count-text">
+  {{ selectedCategoryLabel }} {{ cards.length }}개
 </p>
 
-    <!-- 4. 카드 목록이 들어갈 영역 -->
-<section class="card-list">
- <article
-  v-for="item in cards"
-  :key="`${item.category}-${item.contentid}`"
-  class="card"
->
-  <!-- 관광지 이미지 -->
-  <img
-    v-if="item.firstimage || item.firstimage2"
-    :src="item.firstimage || item.firstimage2"
-    :alt="item.title"
-    class="card-image"
-  />
-
-  <!-- 이미지가 없는 경우 -->
-  <div
-    v-else
-    class="image-placeholder"
-  >
-    이미지 없음
-  </div>
-
-  <!-- 관광지 정보 -->
-  <div class="card-content">
-    <h2 class="card-title">
-      {{ item.title || '관광지 이름 없음' }}
-    </h2>
-
-    <p class="card-address">
-      {{ item.addr1 || '주소 정보 없음' }}
-    </p>
-
-    <p
-      v-if="item.addr2"
-      class="card-address-detail"
+<!-- 카드 목록과 상세 패널 -->
+<section class="content-layout">
+  <!-- 왼쪽: 카드 목록 -->
+  <section class="card-list">
+    <article
+      v-for="item in cards"
+      :key="`${item.category}-${item.contentid}`"
+      class="card"
+      :class="{
+        'card--selected':
+          selectedPlace &&
+          selectedPlace.category === item.category &&
+          selectedPlace.contentid === item.contentid,
+      }"
+      role="button"
+      tabindex="0"
+      @click="selectPlace(item)"
+      @keydown.enter="selectPlace(item)"
+      @keydown.space.prevent="selectPlace(item)"
     >
-      {{ item.addr2 }}
-    </p>
-  </div>
-</article>
+      <!-- 카드 이미지 -->
+      <img
+        v-if="item.firstimage || item.firstimage2"
+        :src="item.firstimage || item.firstimage2"
+        :alt="item.title"
+        class="card-image"
+      />
 
-  <p
-    v-if="cards.length === 0"
-    class="empty-message"
-  >
-    표시할 데이터가 없습니다.
-  </p>
+      <div
+        v-else
+        class="image-placeholder"
+      >
+        이미지 없음
+      </div>
+
+      <!-- 카드 내용 -->
+      <div class="card-content">
+        <span class="card-category">
+          {{ item.categoryLabel }}
+        </span>
+
+        <h2 class="card-title">
+          {{ item.title || '이름 없음' }}
+        </h2>
+
+        <p class="card-address">
+          {{ item.addr1 || '주소 정보 없음' }}
+        </p>
+
+        <p
+          v-if="item.addr2"
+          class="card-address-detail"
+        >
+          {{ item.addr2 }}
+        </p>
+      </div>
+    </article>
+
+    <!-- 검색 결과가 없을 때 -->
+    <p
+      v-if="cards.length === 0"
+      class="empty-message"
+    >
+      검색 조건에 맞는 데이터가 없습니다.
+    </p>
+  </section>
+
+  <!-- 오른쪽: 상세보기 -->
+  <aside class="detail-panel">
+    <!-- 카드를 선택한 경우 -->
+    <template v-if="selectedPlace">
+      <div class="detail-header">
+        <span class="detail-category">
+          {{ selectedPlace.categoryLabel }}
+        </span>
+
+        <button
+          type="button"
+          class="detail-close-button"
+          aria-label="상세보기 닫기"
+          @click="closeDetail"
+        >
+          ×
+        </button>
+      </div>
+
+      <!-- 상세 이미지 -->
+      <img
+        v-if="selectedPlace.firstimage || selectedPlace.firstimage2"
+        :src="selectedPlace.firstimage || selectedPlace.firstimage2"
+        :alt="selectedPlace.title"
+        class="detail-image"
+      />
+
+      <div
+        v-else
+        class="detail-image-placeholder"
+      >
+        이미지 없음
+      </div>
+
+      <!-- 상세 장소명 -->
+      <h2 class="detail-title">
+        {{ selectedPlace.title || '이름 없음' }}
+      </h2>
+
+      <!-- 상세 주소 -->
+      <div class="detail-information">
+        <span class="detail-label">주소</span>
+
+        <p class="detail-value">
+          {{ selectedPlace.addr1 || '주소 정보 없음' }}
+
+          <span
+            v-if="selectedPlace.addr2"
+            class="detail-address-extra"
+          >
+            {{ selectedPlace.addr2 }}
+          </span>
+        </p>
+      </div>
+
+      <!-- 상세 전화번호 -->
+      <div class="detail-information">
+        <span class="detail-label">전화번호</span>
+
+        <p class="detail-value">
+          {{ selectedPlace.tel || '전화번호 정보 없음' }}
+        </p>
+      </div>
+    </template>
+
+    <!-- 아직 카드를 선택하지 않은 경우 -->
+    <div
+      v-else
+      class="detail-empty"
+    >
+      <span class="detail-empty-icon">🔎</span>
+
+      <strong>장소를 선택해 주세요</strong>
+
+      <p>
+        왼쪽의 카드를 클릭하면<br />
+        상세정보가 여기에 표시됩니다.
+      </p>
+    </div>
+  </aside>
 </section>
   </main>
 </template>
@@ -448,6 +567,7 @@ console.log('카테고리 정보:', categories)
 .category-name {
   flex: 1;
   text-align: left;
+  white-space: nowrap;
 }
 
 /* 버튼의 데이터 개수 */
@@ -466,5 +586,229 @@ console.log('카테고리 정보:', categories)
   color: #315bd6;
   font-size: 12px;
   font-weight: 700;
+}
+/* ========================================
+   카드 목록 + 상세보기 최종 배치
+======================================== */
+
+/* 상세 패널을 놓을 공간 확보 */
+.page {
+  max-width: 1280px;
+}
+
+/* 카드 목록과 상세 패널을 좌우로 배치 */
+.content-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 28px;
+}
+
+/* 기존 card-list 설정 정리 */
+.content-layout .card-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  min-height: 0;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+}
+
+/* 기존 card 여백 정리 */
+.content-layout .card {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #dfe3ea;
+  border-radius: 14px;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* 카드에 마우스를 올렸을 때 */
+.content-layout .card:hover {
+  transform: translateY(-4px);
+  border-color: #839ce8;
+  box-shadow: 0 10px 24px rgba(30, 50, 90, 0.13);
+}
+
+/* 키보드로 카드를 선택할 때 */
+.content-layout .card:focus-visible {
+  outline: 3px solid rgba(49, 91, 214, 0.3);
+  outline-offset: 3px;
+}
+
+/* 현재 클릭한 카드 */
+.content-layout .card--selected {
+  border-color: #315bd6;
+  box-shadow: 0 0 0 3px rgba(49, 91, 214, 0.16);
+}
+
+/* 카드 이미지 비율 통일 */
+.content-layout .card-image,
+.content-layout .image-placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+
+.content-layout .card-image {
+  display: block;
+  object-fit: cover;
+}
+
+/* 오른쪽 상세 패널 */
+.detail-panel {
+  position: sticky;
+  top: 24px;
+  overflow: hidden;
+  min-height: 430px;
+  border: 1px solid #dfe3ea;
+  border-radius: 16px;
+  background-color: #ffffff;
+  box-shadow: 0 8px 28px rgba(30, 45, 75, 0.09);
+}
+
+/* 상세 패널 위쪽 */
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 12px;
+}
+
+/* 상세 카테고리 */
+.detail-category {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background-color: #edf2ff;
+  color: #315bd6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 닫기 버튼 */
+.detail-close-button {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background-color: #f0f2f6;
+  color: #555e6b;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.detail-close-button:hover {
+  background-color: #e1e5ec;
+}
+
+/* 상세 이미지 */
+.detail-image,
+.detail-image-placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+
+.detail-image {
+  display: block;
+  object-fit: cover;
+}
+
+.detail-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #edf0f5;
+  color: #7a8290;
+}
+
+/* 상세 장소명 */
+.detail-title {
+  margin: 0;
+  padding: 22px 20px 16px;
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+/* 주소 및 전화번호 */
+.detail-information {
+  padding: 0 20px 18px;
+}
+
+.detail-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #315bd6;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.detail-value {
+  margin: 0;
+  color: #48515e;
+  line-height: 1.65;
+}
+
+.detail-address-extra {
+  display: block;
+  margin-top: 3px;
+}
+
+/* 카드를 선택하지 않은 상태 */
+.detail-empty {
+  display: flex;
+  min-height: 430px;
+  padding: 40px 24px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: #6f7784;
+  text-align: center;
+}
+
+.detail-empty-icon {
+  margin-bottom: 14px;
+  font-size: 36px;
+}
+
+.detail-empty strong {
+  color: #303846;
+  font-size: 18px;
+}
+
+.detail-empty p {
+  margin: 10px 0 0;
+  line-height: 1.6;
+}
+
+/* 화면이 좁으면 상세 패널을 카드 아래로 이동 */
+@media (max-width: 1000px) {
+  .content-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-panel {
+    position: static;
+  }
+}
+
+/* 모바일에서는 카드 한 줄에 하나 */
+@media (max-width: 650px) {
+  .content-layout .card-list {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
