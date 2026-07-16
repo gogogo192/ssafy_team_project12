@@ -141,32 +141,40 @@ ${JSON.stringify(relevantData)}
       content: systemPromptContent
     };
 
-    const apiKey = (import.meta.env.VITE_OPENAI_API_KEY || '').trim();
-    const model = (import.meta.env.VITE_OPENAI_MODEL || 'gpt-5-mini').trim();
-
-    if (!apiKey) {
-      const err = 'API Key가 누락되었습니다. .env 설정을 확인하세요.';
-      errorMessage.value = err;
-      messages.value.push({ role: 'assistant', content: err });
-      isLoading.value = false;
-      return;
-    }
+    const clientApiKey = (import.meta.env.VITE_OPENAI_API_KEY || '').trim();
 
     try {
-      const requestBody = {
-        model: model,
-        messages: [systemMessage, ...messages.value],
-        max_completion_tokens: 3000, 
-      };
+      let response;
 
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(requestBody),
-      });
+      if (clientApiKey) {
+        // 로컬 개발 환경: 클라이언트에서 OpenAI 직접 호출 (Vite .env 대응)
+        const model = (import.meta.env.VITE_OPENAI_MODEL || 'gpt-5-mini').trim();
+        const requestBody = {
+          model: model,
+          messages: [systemMessage, ...messages.value],
+          max_completion_tokens: 3000,
+        };
+
+        response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${clientApiKey}`,
+          },
+          body: JSON.stringify(requestBody),
+        });
+      } else {
+        // 배포/운영 환경: Netlify Serverless Function (/api/chatbot) 호출
+        response = await fetch('/api/chatbot', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messages: [systemMessage, ...messages.value],
+          }),
+        });
+      }
 
       if (!response.ok) {
         const errorText = await response.text();

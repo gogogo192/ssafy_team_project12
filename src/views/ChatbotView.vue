@@ -15,7 +15,7 @@ import rawCourse from '../../data/대전_충청권_여행코스.json';
 import rawRestaurant from '../../data/대전_충청권_음식점.json';
 import rawFestival from '../../data/대전_충청권_축제공연행사.json';
 
-const modelName = import.meta.env.VITE_OPENAI_MODEL || 'gpt-4o-mini';
+const modelName = import.meta.env.VITE_OPENAI_MODEL || 'gpt-5-mini';
 
 const datasetsList = [
   rawSightseeing,
