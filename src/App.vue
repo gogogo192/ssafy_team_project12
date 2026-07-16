@@ -1,5 +1,4 @@
 <script setup lang="ts">
-
 import { ref, onMounted } from 'vue';
 import ListView from './components/ListView.vue';
 import DetailView from './components/DetailView.vue';
@@ -7,6 +6,11 @@ import CreateEditView from './components/CreateEditView.vue';
 import { storageService } from './utils/storage';
 import type { PageType } from './types/index';
 import TourismView from './views/TourismView.vue';
+
+// 1. 임포트하는 컴포넌트 이름을 Chatbot으로 통일합니다.
+// (만약 실제 파일명이 ChatbotView.vue라면 아래 주석처럼 변경해 주세요)
+// import Chatbot from './components/ChatbotView.vue';
+import Chatbot from './components/Chatbot.vue';
 
 const currentPage = ref<PageType>('list');
 const selectedPostId = ref<string | null>(null);
@@ -62,14 +66,12 @@ onMounted(() => {
     </header>
 
     <main class="app-main">
-      <!-- 목록 페이지 -->
       <ListView
         v-if="currentPage === 'list'"
         @view-detail="goToDetail"
         @create-post="goToCreate"
       />
 
-      <!-- 상세 페이지 -->
       <DetailView
         v-if="currentPage === 'detail' && selectedPostId"
         :post-id="selectedPostId"
@@ -77,7 +79,6 @@ onMounted(() => {
         @edit="goToEdit"
       />
 
-      <!-- 작성 페이지 -->
       <CreateEditView
         v-if="currentPage === 'create'"
         mode="create"
@@ -85,7 +86,6 @@ onMounted(() => {
         @cancel="goToList"
       />
 
-      <!-- 수정 페이지 -->
       <CreateEditView
         v-if="currentPage === 'edit' && editPostId"
         mode="edit"
@@ -93,6 +93,9 @@ onMounted(() => {
         @save="goToList"
         @cancel="goToList"
       />
+
+      <hr class="section-divider" />
+      <Chatbot />
     </main>
   </div>
   </section>
@@ -154,5 +157,11 @@ onMounted(() => {
     font-size: 1.4rem;
   }
 }
-</style>
 
+.section-divider {
+  margin: 3rem 0;
+  border: 0;
+  height: 1px;
+  background: #e2e8f0;
+}
+</style>
