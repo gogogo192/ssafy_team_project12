@@ -1,167 +1,193 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import ListView from './components/ListView.vue';
-import DetailView from './components/DetailView.vue';
-import CreateEditView from './components/CreateEditView.vue';
-import { storageService } from './utils/storage';
-import type { PageType } from './types/index';
-import TourismView from './views/TourismView.vue';
-
-// 1. 임포트하는 컴포넌트 이름을 Chatbot으로 통일합니다.
-// (만약 실제 파일명이 ChatbotView.vue라면 아래 주석처럼 변경해 주세요)
-// import Chatbot from './components/ChatbotView.vue';
+import { useRoute } from 'vue-router';
 import Chatbot from './components/Chatbot.vue';
 
-const currentPage = ref<PageType>('list');
-const selectedPostId = ref<string | null>(null);
-const editPostId = ref<string | null>(null);
-
-// 게시글 작성 페이지로 이동
-const goToCreate = () => {
-  currentPage.value = 'create';
-  editPostId.value = null;
-};
-
-// 게시글 상세 페이지로 이동
-const goToDetail = (postId: string) => {
-  selectedPostId.value = postId;
-  currentPage.value = 'detail';
-};
-
-// 게시글 수정 페이지로 이동
-const goToEdit = (postId: string) => {
-  editPostId.value = postId;
-  currentPage.value = 'edit';
-};
-
-// 목록 페이지로 돌아가기
-const goToList = () => {
-  currentPage.value = 'list';
-  selectedPostId.value = null;
-  editPostId.value = null;
-};
-
-// 초기화 (테스트용)
-onMounted(() => {
-  const posts = storageService.getAllPosts();
-  if (posts.length === 0) {
-    storageService.initializeSampleData();
-  }
-});
+const route = useRoute();
 </script>
 
-
 <template>
-    <div class="site-root">
-    <!-- 대전마실 관광 화면 -->
-    <TourismView />
+  <div class="site-root">
+    <!-- ── 공통 상단 네비게이션 ── -->
+    <header class="site-header">
+      <div class="site-header__inner">
+        <router-link to="/tourism" class="brand">
+          <span class="brand-symbol">●</span>
+          <span>대전마실</span>
+        </router-link>
 
-    <!-- LocalHub 게시판 -->
-    <section id="community-board">
-  <div id="app" class="app-container">
-    <header class="app-header">
-      <div class="header-content">
-        <h1 @click="goToList" class="logo">📋 LocalHub 게시판</h1>
+        <nav class="main-nav" aria-label="주요 메뉴">
+          <router-link to="/tourism" :class="{ active: route.path === '/tourism' }">
+            🗺️ 지역 관광
+          </router-link>
+          <router-link to="/community" :class="{ active: route.path === '/community' }">
+            💬 동네 이야기
+          </router-link>
+          <router-link to="/chatbot" :class="{ active: route.path === '/chatbot' }">
+            🐺 AI 대전가이드 늑구
+          </router-link>
+        </nav>
       </div>
     </header>
 
-    <main class="app-main">
-      <ListView
-        v-if="currentPage === 'list'"
-        @view-detail="goToDetail"
-        @create-post="goToCreate"
-      />
+    <!-- ── 라우터 뷰 (각 화면) ── -->
+    <router-view />
 
-      <DetailView
-        v-if="currentPage === 'detail' && selectedPostId"
-        :post-id="selectedPostId"
-        @back="goToList"
-        @edit="goToEdit"
-      />
-
-      <CreateEditView
-        v-if="currentPage === 'create'"
-        mode="create"
-        @save="goToList"
-        @cancel="goToList"
-      />
-
-      <CreateEditView
-        v-if="currentPage === 'edit' && editPostId"
-        mode="edit"
-        :post-id="editPostId"
-        @save="goToList"
-        @cancel="goToList"
-      />
-
-      <hr class="section-divider" />
-      <Chatbot />
-    </main>
-  </div>
-  </section>
+    <!-- ── 전역 챗봇 팝업 (AI 가이드 전용 페이지 외 모든 화면 우측 하단에 플로팅) ── -->
+    <Chatbot v-if="route.path !== '/chatbot'" />
   </div>
 </template>
 
+<style>
+/* ── 전역 CSS 변수 (대전마실 디자인 시스템) ── */
+:root {
+  --brand: #087a4b;
+  --brand-dark: #045d39;
+  --brand-soft: #e8f5ee;
+  --navy: #102846;
+  --text: #172033;
+  --muted: #667386;
+  --background: #f3f7fa;
+  --surface: #ffffff;
+  --line: #dce4ea;
+  --shadow: 0 12px 34px rgba(30, 52, 78, 0.1);
+  --radius: 12px;
+}
 
-<style scoped>
 * {
-  margin: 0;
-  padding: 0;
   box-sizing: border-box;
 }
 
-.app-container {
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background:
+    radial-gradient(
+      circle at 10% 15%,
+      rgba(82, 189, 137, 0.09),
+      transparent 25%
+    ),
+    var(--background);
+  color: var(--text);
+  font-family: 'Noto Sans KR', 'Segoe UI', Arial, sans-serif;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+#app {
+  width: 100%;
+}
+</style>
+
+<style scoped>
+.site-root {
   min-height: 100vh;
-  background-color: #f8fafc;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  display: flex;
+  flex-direction: column;
 }
 
-.app-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 1.5rem 1rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+/* ── 상단 네비게이션 ── */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  border-bottom: 1px solid rgba(220, 228, 234, 0.9);
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
 }
 
-.header-content {
-  max-width: 900px;
+.site-header__inner {
+  display: flex;
+  width: min(1420px, calc(100% - 40px));
+  min-height: 66px;
   margin: 0 auto;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ── 브랜드 로고 ── */
+.brand {
   display: flex;
   align-items: center;
-}
-
-.logo {
-  font-size: 1.8rem;
-  cursor: pointer;
-  transition: transform 0.2s;
-  font-weight: 800;
+  gap: 10px;
+  color: var(--navy);
+  font-size: 22px;
+  font-weight: 900;
+  text-decoration: none;
   letter-spacing: -0.5px;
+  transition: opacity 0.2s;
 }
 
-.logo:hover {
-  transform: scale(1.02);
+.brand:hover {
+  opacity: 0.8;
 }
 
-.app-main {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+.brand-symbol {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50% 50% 50% 10%;
+  background-color: var(--brand);
+  color: white;
+  font-size: 14px;
+  transform: rotate(-45deg);
+  flex-shrink: 0;
 }
 
-@media (max-width: 768px) {
-  .app-main {
-    padding: 1rem;
+/* ── 메인 네비게이션 ── */
+.main-nav {
+  display: flex;
+  align-self: stretch;
+  gap: 0;
+}
+
+.main-nav a {
+  display: flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  transition: color 0.2s, border-color 0.2s;
+  white-space: nowrap;
+}
+
+.main-nav a:hover {
+  color: var(--brand);
+}
+
+.main-nav a.active {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+
+@media (max-width: 640px) {
+  .site-header__inner {
+    width: calc(100% - 24px);
+    min-height: 56px;
   }
 
-  .logo {
-    font-size: 1.4rem;
+  .brand {
+    font-size: 18px;
   }
-}
 
-.section-divider {
-  margin: 3rem 0;
-  border: 0;
-  height: 1px;
-  background: #e2e8f0;
+  .brand-symbol {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+
+  .main-nav a {
+    padding: 0 0.75rem;
+    font-size: 0.82rem;
+  }
 }
 </style>

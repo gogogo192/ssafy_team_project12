@@ -261,9 +261,9 @@ onMounted(() => {
 }
 
 .form-container {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   overflow: hidden;
   max-width: 800px;
   margin: 0 auto;
@@ -271,7 +271,7 @@ onMounted(() => {
 
 .form-title {
   padding: 1.5rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(112deg, var(--brand) 0%, var(--brand-dark) 100%);
   color: white;
   font-size: 1.5rem;
 }
@@ -305,7 +305,7 @@ onMounted(() => {
 .form-input:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: var(--brand);
 }
 
 .form-input.error,
@@ -332,7 +332,7 @@ onMounted(() => {
 }
 
 .password-note {
-  color: #667eea;
+  color: var(--brand);
   font-size: 0.85rem;
   margin-top: 0.5rem;
   font-style: italic;
@@ -370,13 +370,14 @@ onMounted(() => {
 }
 
 .btn-submit {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--brand);
   color: white;
 }
 
 .btn-submit:hover:not(:disabled) {
+  background: var(--brand-dark);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 4px 12px rgba(8, 122, 75, 0.35);
 }
 
 @media (max-width: 768px) {
