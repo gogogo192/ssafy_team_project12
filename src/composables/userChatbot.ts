@@ -15,6 +15,7 @@ export interface TourApiItem {
   addr2?: string;
   tel?: string;
   firstimage?: string;
+  firstimage2?: string;
   lclsSystm2?: string;
   lclsSystm3?: string;
   cat2?: string;
@@ -38,7 +39,7 @@ export function useChatbot(localDataInput: LocalData | Ref<LocalData>) {
   const isLoading = ref(false);
   const errorMessage = ref<string | null>(null);
 
-  // 1. 💡 [1단계] 최소한의 탐색을 위해 질문에 매칭되는 JSON 파일만 분류하는 사전
+  // 1. [1단계] 최소한의 탐색을 위해 질문에 매칭되는 JSON 파일만 분류하는 사전
   const categoryConfig = [
     { index: 0, id: '12', name: '관광지', keywords: ['관광', '가볼만한', '명소', '공원', '산', '계곡', '풍경', '힐링', '수목원', '사찰'] },
     { index: 1, id: '28', name: '레포츠', keywords: ['레포츠', '액티비티', '체험', '자전거', '등산', '운동', '스포츠', '낚시'] },
@@ -50,7 +51,7 @@ export function useChatbot(localDataInput: LocalData | Ref<LocalData>) {
     { index: 7, id: '15', name: '축제공연행사', keywords: ['축제', '행사', '공연', '페스티벌', '콘서트', '이벤트', '연극', '뮤지컬'] }
   ];
 
-  // 2. 💡 지정된 JSON 파일에서 최소 필드만 가공해 통째로 수집하는 로직
+  // 2. 지정된 JSON 파일에서 최소 필드만 가공해 통째로 수집하는 로직
   const getFilteredContext = (userText: string) => {
     const data = unref(localDataInput);
     const datasets = Array.isArray(data?.datasets) ? data.datasets : [];
@@ -75,13 +76,14 @@ export function useChatbot(localDataInput: LocalData | Ref<LocalData>) {
 
       const rawItems = dataset.items || [];
       for (const item of rawItems) {
+        // 💡 [핵심 교정] 이미지 유무 여부만 심플한 boolean으로 전달하여 AI의 주소 왜곡 변수를 원천 차단
         rawDataSubset.push({
           id: item.contentid,
-          n: item.title, // 장소명 (자연어 검색 대상)
-          a: [item.addr1, item.addr2].filter(Boolean).join(' '), // 주소 (지역 자연어 검색 대상)
-          t: item.tel || '', // 전화번호
-          i: item.firstimage || '', // 대표 이미지 (답변 출력을 위한 데이터 보관)
-          cat: [item.lclsSystm2, item.lclsSystm3, item.cat2].filter(Boolean).join(' > ') // 분류 정보
+          n: item.title, 
+          a: [item.addr1, item.addr2].filter(Boolean).join(' '), 
+          t: item.tel || '', 
+          hasImage: !!(item.firstimage || item.firstimage2), // 이미지 탑재 여부만 제공
+          cat: [item.lclsSystm2, item.lclsSystm3, item.cat2].filter(Boolean).join(' > ') 
         });
       }
     }
@@ -98,23 +100,25 @@ export function useChatbot(localDataInput: LocalData | Ref<LocalData>) {
 
     messages.value.push({ role: 'user', content: userText });
 
-    // 1단계 & 2단계: 최적 타겟팅된 파일의 경량 데이터베이스 확보
     const { items: relevantData, classifiedNames } = getFilteredContext(userText);
 
     console.log(`[선택된 분석 대상 파일]:`, classifiedNames);
     console.log(`[OpenAI에 전달되는 데이터 후보 수]: ${relevantData.length}개`);
 
-    // 💡 [핵심] 자연어 분석과 필터링 역할을 OpenAI에게 전면 위임하는 프롬프트
+    // 자연어 분석과 필터링 역할을 OpenAI에게 전면 위임하는 프롬프트
     const systemPromptContent = `
 너는 대한민국 대전·충청권의 가이드 AI야.
 제공하는 [데이터베이스]는 사용자의 질문 키워드에 따라 선별된 카테고리의 실제 업소 원본 리스트야.
 
 [가이드 및 답변 규칙]
-1. 사용자의 자연어 질문(예: "돼지고기 맛집 추천해줘", "유성 근처 공원")을 스스로 해석해.
-2. 질문에서 핵심 의도(예: 돼지고기/삼겹살/갈비/목살 등 고기 메뉴)와 지역(예: 유성, 청주 등)을 파악한 뒤, 제공된 [데이터베이스] 내부의 이름(n)과 주소(a), 상세분류(cat)를 자연어 검색하듯 꼼꼼하게 비교해서 조건에 가장 부합하는 알맞은 매장들만 엄선하여 안내해줘.
-3. 관련이 전혀 없거나 억지로 매칭되는 엉뚱한 업소(예: 돼지고기를 찾는데 '장어집'이나 '염소집')는 반드시 걸러내고 추천 목록에서 제외해.
-4. 추천할 때는 명칭(n), 주소(a), 카테고리(cat), 연락처(t)를 다정하고 정갈하게 안내하고, 이미지 URL(i)이 비어있지 않다면 반드시 마크다운 이미지 문법(![이미지](URL))으로 본문에 삽입해줘.
-5. 만약 사용자의 의도와 정확히 일치하는 매장이 [데이터베이스] 내에 존재하지 않는다면, 억지로 유사 데이터를 끼워 맞추지 말고 "제공된 로컬 데이터에는 정확히 일치하는 매장이 없다"고 먼저 투명하게 언급해줘. 그 뒤에 네가 평소에 대전·충청권에 대해 축적하고 있는 정확한 외부 지식(예: 대전 삼겹살 명가, 성심당 등 진짜 유명한 곳)을 꺼내서 상세히 추천과 방문 팁을 전해줘.
+1. 사용자의 자연어 질문을 스스로 해석해 조건에 가장 부합하는 알맞은 매장들만 엄선하여 안내해줘.
+2. 관련이 전혀 없거나 억지로 매칭되는 엉뚱한 업소는 반드시 걸러내고 추천 목록에서 제외해.
+3. 추천할 때는 명칭(n), 주소(a), 카테고리(cat), 연락처(t)를 안내해줘.
+4. ⚠️ [중요 - 이미지 출력 규칙]:
+   추천하는 업소의 데이터에 "hasImage: true"가 표시되어 있다면, 본문 안에서 설명 바로 아랫줄에 다른 마크다운 문법을 쓰지 말고 오직 다음 형식의 태그를 있는 그대로 출력해줘:
+   [이미지: 업소의id값]
+   예를 들어 id가 2761477 이라면 반드시 본문에 [이미지: 2761477] 이라고만 한 줄 적어줘. 임의로 인터넷 주소를 지어내거나 마크다운 문법(![..](..))을 절대 쓰지 마.
+5. 만약 사용자의 의도와 정확히 일치하는 매장이 [데이터베이스] 내에 존재하지 않는다면, "제공된 로컬 데이터에는 정확히 일치하는 매장이 없다"고 솔직하게 명시한 뒤 대안을 추천해줘.
 
 [데이터베이스]
 ${JSON.stringify(relevantData)}

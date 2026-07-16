@@ -1,16 +1,38 @@
 <template>
-  <!-- 💡 기존처럼 게시판 하단에 고정되어 배치되는 컨테이너 -->
-  <div class="chatbot-static-container">
-    
-    <!-- 헤더 영역 -->
+  <button 
+    v-if="isFloating && !isOpen" 
+    class="chatbot-floating-trigger" 
+    @click="toggleChat"
+    aria-label="챗봇 열기"
+  >
+    <span class="pulse-ring"></span>
+    <span class="trigger-icon">🤖</span>
+    <span class="trigger-badge">가이드</span>
+  </button>
+
+  <div 
+    v-if="!isFloating || (isFloating && isOpen)"
+    class="chatbot-main-container" 
+    :class="{ 
+      'is-floating': isFloating, 
+      'is-mobile-fullscreen': isFloating && isMobile 
+    }"
+  >
     <header class="widget-header">
       <div class="header-info">
         <span class="status-dot"></span>
-        <h3>🤖 대전·충청권 통합 안심 가이드 챗봇</h3>
+        <h3>🤖 안심 가이드 챗봇</h3>
         <span class="model-tag">{{ modelName }}</span>
       </div>
       <div class="header-actions">
-        <!-- 💡 히스토리 초기화 (대화방 비우기) 버튼 -->
+        <button 
+          class="action-btn toggle-mode-btn" 
+          @click="toggleLayoutMode" 
+          :title="isFloating ? '게시판 하단에 고정하기' : '화면에 플로팅으로 띄우기'"
+        >
+          {{ isFloating ? '📌 고정' : '🎈 팝업' }}
+        </button>
+
         <button 
           class="action-btn" 
           @click="clearHistory" 
@@ -19,10 +41,18 @@
         >
           🧹
         </button>
+
+        <button 
+          v-if="isFloating" 
+          class="action-btn close-btn" 
+          @click="toggleChat" 
+          title="접기"
+        >
+          ✕
+        </button>
       </div>
     </header>
 
-    <!-- 소개/인트로 가이드 (첫 대화가 시작되면 스크롤 확보를 위해 사라짐) -->
     <div v-if="messages.length === 0" class="widget-intro">
       <p class="intro-desc">
         대전·충청권의 <strong>맛집, 관광지, 문화시설, 레포츠, 축제, 숙박, 쇼핑, 여행코스</strong> 정보를 기반으로 똑똑하게 안내해 드립니다.
@@ -34,20 +64,16 @@
       </div>
     </div>
 
-    <!-- 에러 표시 배너 -->
     <div v-if="errorMessage" class="error-banner">
       {{ errorMessage }}
     </div>
 
-    <!-- 챗 히스토리 윈도우 (기존 450px 높이 유지) -->
     <div class="chat-window" ref="chatWindowRef">
-      <!-- 웰컴 메시지 -->
       <div class="message assistant welcome-msg" v-if="messages.length === 0">
         <div class="msg-sender">🤖 AI 가이드</div>
         <div class="message-content">어서오세요! 대전·충청권의 어디로 떠나고 싶으신가요? 편하게 물어보세요!</div>
       </div>
 
-      <!-- 정렬된 대화 메시지 목록 -->
       <div 
         v-for="(msg, index) in messages" 
         :key="index" 
@@ -64,7 +90,6 @@
         </template>
       </div>
       
-      <!-- 로딩 상태 표시 -->
       <div v-if="isLoading" class="loading-wrapper">
         <div class="loading-dots">
           <span></span><span></span><span></span>
@@ -73,7 +98,6 @@
       </div>
     </div>
 
-    <!-- 입력 폼 영역 -->
     <form @submit.prevent="handleSend" class="input-form">
       <input
         v-model="userInput"
@@ -92,11 +116,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { useChatbot } from '../composables/userChatbot.ts'; 
 import { marked } from 'marked';
 
-// 데이터 로드
+// 8가지 카테고리 데이터 로드
 import rawSightseeing from '../../data/대전_충청권_관광지.json';
 import rawLeports from '../../data/대전_충청권_레포츠.json';
 import rawCulture from '../../data/대전_충청권_문화시설.json';
@@ -108,39 +132,98 @@ import rawFestival from '../../data/대전_충청권_축제공연행사.json';
 
 const modelName = import.meta.env.VITE_OPENAI_MODEL || 'gpt-5-mini';
 
+// 💡 [개선] 8가지 JSON 내부의 모든 장소 데이터를 key-value Map으로 로드하여, O(1)의 속도로 즉각 이미지를 매핑해올 수 있게 세팅합니다.
+const imageLookupMap = new Map<string, string>();
+
+const datasetsList = [
+  rawSightseeing,
+  rawLeports,
+  rawCulture,
+  rawShopping,
+  rawAccommodation,
+  rawCourse,
+  rawRestaurant,
+  rawFestival
+];
+
+// Map 사전 빌드 과정 (firstimage2가 우선, 없으면 firstimage)
+datasetsList.forEach(dataset => {
+  if (dataset && Array.isArray(dataset.items)) {
+    dataset.items.forEach((item: any) => {
+      const imgUrl = item.firstimage2 || item.firstimage || '';
+      if (item.contentid && imgUrl) {
+        imageLookupMap.set(item.contentid, imgUrl);
+      }
+    });
+  }
+});
+
 const localData = ref({
-  datasets: [
-    rawSightseeing,
-    rawLeports,
-    rawCulture,
-    rawShopping,
-    rawAccommodation,
-    rawCourse,
-    rawRestaurant,
-    rawFestival
-  ]
+  datasets: datasetsList
 });
 
 const { messages, isLoading, errorMessage, sendMessage } = useChatbot(localData);
 const userInput = ref('');
 
+// 레이아웃 모드 제어 상태값
+const isFloating = ref(false); 
+const isOpen = ref(false);     
+const isMobile = ref(false);
+
 const chatWindowRef = ref<HTMLElement | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
 
-// 마크다운 렌더러
+// 💡 [핵심 교정] 마크다운 변환 전, GPT가 생성한 안전한 고유 [이미지: ID] 태그를 
+// 실제 깨짐이 불가능한 로컬 메모리 상의 원본 썸네일 이미지 주소 태그(<img>)로 치환해 출력합니다.
 const renderMarkdown = (text: string) => {
   if (!text) return '';
-  return marked(text);
+  
+  let processedText = text;
+  
+  // 정규식으로 [이미지: 고유ID] 패턴 감지
+  const imageTagRegex = /\[이미지:\s*(\d+)\]/g;
+  
+  processedText = processedText.replace(imageTagRegex, (match, contentId) => {
+    const realImgUrl = imageLookupMap.get(contentId);
+    if (realImgUrl) {
+      // 💡 마크다운 이미지 문법 대신 정밀 제어가 가능한 html <img> 태그로 직접 렌더링
+      return `<img src="${realImgUrl}" alt="가이드 이미지" class="safe-render-img" />`;
+    }
+    return ''; // 이미지 주소가 데이터셋에 없으면 출력 생략
+  });
+
+  return marked(processedText);
 };
 
-// 히스토리 초기화 (대화 비우기)
+// 레이아웃 스위칭 함수
+const toggleLayoutMode = () => {
+  isFloating.value = !isFloating.value;
+  if (isFloating.value) {
+    isOpen.value = true;
+  }
+  nextTick(() => {
+    scrollToBottom();
+    inputRef.value?.focus();
+  });
+};
+
+// 플로팅 닫기/열기 토글
+const toggleChat = () => {
+  isOpen.value = !isOpen.value;
+  if (isOpen.value) {
+    nextTick(() => {
+      scrollToBottom();
+      inputRef.value?.focus();
+    });
+  }
+};
+
 const clearHistory = () => {
   if (confirm('대화 기록을 모두 삭제하고 초기화할까요?')) {
     messages.value = [];
   }
 };
 
-// 추천어 칩 클릭 시 입력창에 주입
 const fillInput = (text: string) => {
   userInput.value = text;
   inputRef.value?.focus();
@@ -148,33 +231,43 @@ const fillInput = (text: string) => {
 
 const handleSend = async () => {
   if (!userInput.value.trim()) return;
-
   const textToSend = userInput.value;
   userInput.value = '';
-
   await sendMessage(textToSend);
 };
 
-// 스크롤 하단 자동 고정
 const scrollToBottom = () => {
   if (chatWindowRef.value) {
     chatWindowRef.value.scrollTop = chatWindowRef.value.scrollHeight;
   }
 };
 
-// 메시지가 추가되거나 로딩 상태가 바뀔 때 스크롤 최하단 이동
 watch([messages, isLoading], () => {
   nextTick(() => {
     scrollToBottom();
   });
 }, { deep: true });
+
+// 모바일 해상도 감지
+const checkViewport = () => {
+  isMobile.value = window.innerWidth <= 500;
+};
+
+onMounted(() => {
+  checkViewport();
+  window.addEventListener('resize', checkViewport);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('resize', checkViewport);
+});
 </script>
 
 <style scoped>
 /* ==========================================================================
-   1. 정적 인라인 컨테이너 스타일 (게시판 하단 고정형)
+   1. 기본 컨테이너 스타일 (정적 고정형 모드)
    ========================================================================== */
-.chatbot-static-container {
+.chatbot-main-container {
   max-width: 650px;
   margin: 20px auto;
   background-color: #ffffff;
@@ -185,8 +278,92 @@ watch([messages, isLoading], () => {
   overflow: hidden;
   border: 1px solid #e2e8f0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
+/* ==========================================================================
+   2. 플로팅 활성화 시 레이아웃 변환 클래스 (.is-floating)
+   ========================================================================== */
+.chatbot-main-container.is-floating {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  width: 380px;
+  height: 600px;
+  max-height: 80vh;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  z-index: 1001;
+  animation: slideIn 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+@keyframes slideIn {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* 플로팅 모드 활성화 버튼 (Trigger) */
+.chatbot-floating-trigger {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(118, 75, 162, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  z-index: 1000;
+}
+
+.chatbot-floating-trigger:hover {
+  transform: translateY(-5px) scale(1.05);
+  box-shadow: 0 12px 28px rgba(118, 75, 162, 0.5);
+}
+
+.trigger-icon {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.trigger-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 1px 6px;
+  border-radius: 8px;
+  margin-top: 2px;
+}
+
+.pulse-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid rgba(118, 75, 162, 0.5);
+  animation: pulse 2s infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+
+/* ==========================================================================
+   3. 세부 공통 UI 스타일들
+   ========================================================================== */
 /* 헤더 */
 .widget-header {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -195,6 +372,7 @@ watch([messages, isLoading], () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  user-select: none;
 }
 
 .header-info {
@@ -231,6 +409,7 @@ watch([messages, isLoading], () => {
 
 .header-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -256,6 +435,26 @@ watch([messages, isLoading], () => {
 .action-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* 모드 전환 버튼 (고정/팝업) */
+.toggle-mode-btn {
+  font-size: 0.75rem !important;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  padding: 2px 8px !important;
+  width: auto !important;
+  height: auto !important;
+  border-radius: 12px !important;
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.toggle-mode-btn:hover {
+  background-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+.close-btn {
+  font-size: 0.95rem;
 }
 
 /* 가이드 인트로 및 추천 칩스 */
@@ -295,9 +494,10 @@ watch([messages, isLoading], () => {
   background-color: #f1f5f9;
 }
 
-/* 대화 창 (기존 450px 높이 사양 고수) */
+/* 대화 창 */
 .chat-window {
-  height: 450px;
+  flex: 1;
+  height: 450px; 
   overflow-y: auto;
   padding: 15px;
   background-color: #fafafa;
@@ -305,6 +505,10 @@ watch([messages, isLoading], () => {
   flex-direction: column;
   gap: 15px;
   border-bottom: 1px solid #eee;
+}
+
+.chatbot-main-container.is-floating .chat-window {
+  height: auto !important;
 }
 
 .message {
@@ -340,12 +544,20 @@ watch([messages, isLoading], () => {
   padding-right: 4px;
 }
 
+/* 말풍선 박스 가로 풀-너비 고정 */
 .message-content {
   padding: 10px 14px;
   border-radius: 10px;
   font-size: 0.9rem;
   line-height: 1.5;
   box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  
+  display: flex;
+  flex-direction: column;
+  width: 100%;             
+  max-width: 100%;         
+  box-sizing: border-box;
+  overflow: hidden;        
 }
 
 .message.user .message-content {
@@ -469,22 +681,68 @@ watch([messages, isLoading], () => {
   height: 16px;
 }
 
-/* 마크다운 이미지/리스트 컴팩트 가시화 */
+/* 마크다운 미디어 스타일링 */
 .message-content :deep(.markdown-body) {
+  width: 100%;
+  box-sizing: border-box;
   font-size: 0.85rem;
   line-height: 1.5;
 }
-
+/* 💡 [최종 해결] 이미지가 작든 크든 무조건 메시지창(말풍선) 가로 길이에 100% 칼같이 맞춤 */
+.message-content :deep(img.safe-render-img),
 .message-content :deep(.markdown-body img) {
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-  margin-top: 6px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  display: block !important;
+  box-sizing: border-box !important;
+  
+  /* 👈 [핵심] 이미지가 말풍선 가로 폭(100%)을 완전히 다 차지하도록 강제 확장/축소합니다. */
+  width: 100% !important;           
+  max-width: 100% !important;       
+  
+  /* 👈 세로는 절대 자르지 않고(No Crop), 100%로 맞춰진 가로 길이에 따라 원본 비율대로 늘어납니다. */
+  height: auto !important;          
+  max-height: none !important;      
+  
+  /* 👈 왜곡이나 잘림 현상을 완전 방지합니다. */
+  object-fit: fill !important;      
+  
+  /* 👈 말풍선 시작점(왼쪽)과 정렬을 맞춰 어색한 여백을 없앱니다. */
+  margin: 12px 0 4px 0 !important;  
+  
+  border-radius: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  transition: transform 0.2s ease-in-out !important;
+}
+
+/* 마우스를 올렸을 때의 스케일 인터랙션 */
+.message-content :deep(img.safe-render-img:hover),
+.message-content :deep(.markdown-body img:hover) {
+  transform: scale(1.005) !important;
+  cursor: zoom-in !important;
 }
 
 .message-content :deep(.markdown-body ul) {
   padding-left: 15px;
   margin: 4px 0;
+}
+
+/* ==========================================================================
+   4. 모바일 전체화면 (isFloating 모드 활성화 및 모바일 디바이스인 경우만)
+   ========================================================================== */
+.chatbot-main-container.is-mobile-fullscreen {
+  bottom: 0;
+  right: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
+@media (max-width: 480px) {
+  .chatbot-floating-trigger {
+    bottom: 20px;
+    right: 20px;
+  }
 }
 </style>
