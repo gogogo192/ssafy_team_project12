@@ -10,49 +10,48 @@ const currentPage = ref<PageType>('list');
 const selectedPostId = ref<string | null>(null);
 const editPostId = ref<string | null>(null);
 
-// 게시글 작성 페이지로 이동
 const goToCreate = () => {
   currentPage.value = 'create';
   editPostId.value = null;
 };
 
-// 게시글 상세 페이지로 이동
 const goToDetail = (postId: string) => {
   selectedPostId.value = postId;
   currentPage.value = 'detail';
 };
 
-// 게시글 수정 페이지로 이동
 const goToEdit = (postId: string) => {
   editPostId.value = postId;
   currentPage.value = 'edit';
 };
 
-// 목록 페이지로 돌아가기
 const goToList = () => {
   currentPage.value = 'list';
   selectedPostId.value = null;
   editPostId.value = null;
 };
 
-// 초기화 (테스트용)
 onMounted(() => {
-  const posts = storageService.getAllPosts();
-  if (posts.length === 0) {
-    storageService.initializeSampleData();
-  }
+  // 신규 방문이거나 기본 게시글 세트가 갱신된 경우 기본 데이터를 심는다.
+  storageService.ensureSeedData();
 });
 </script>
 
 <template>
-  <div class="app-container">
-    <header class="app-header">
-      <div class="header-content">
-        <h1 @click="goToList" class="logo">📋 LocalHub 게시판</h1>
+  <div class="community-shell">
+    <!-- 히어로 배너 -->
+    <section class="community-hero">
+      <div class="community-hero__inner">
+        <p class="section-eyebrow">COMMUNITY BOARD</p>
+        <h1>동네 이야기</h1>
+        <p class="hero-description">
+          대전·충청 지역 주민과 관광객이 자유롭게 정보를 나눠보세요.
+        </p>
       </div>
-    </header>
+    </section>
 
-    <main class="app-main">
+    <!-- 메인 콘텐츠 -->
+    <main class="community-main">
       <!-- 목록 페이지 -->
       <ListView
         v-if="currentPage === 'list'"
@@ -89,57 +88,61 @@ onMounted(() => {
 </template>
 
 <style scoped>
-* {
+.community-shell {
+  min-height: calc(100vh - 66px);
+  background: var(--background);
+}
+
+/* ── 히어로 배너 ── */
+.community-hero {
+  background: linear-gradient(112deg, #eef9f3 0%, #f8fcfb 48%, #e2f0fb 100%);
+  border-bottom: 1px solid rgba(188, 214, 203, 0.75);
+  padding: 48px 20px 40px;
+}
+
+.community-hero__inner {
+  max-width: min(900px, calc(100% - 40px));
+  margin: 0 auto;
+}
+
+.section-eyebrow {
+  margin: 0 0 8px;
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+
+.community-hero h1 {
+  margin: 0 0 10px;
+  color: var(--navy);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 900;
+  letter-spacing: -1px;
+  line-height: 1.15;
+}
+
+.hero-description {
   margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
-.app-container {
-  min-height: 100vh;
-  background-color: #f8fafc;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-}
-
-.app-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 1.5rem 1rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.header-content {
-  max-width: 900px;
+/* ── 메인 콘텐츠 ── */
+.community-main {
+  max-width: min(900px, calc(100% - 40px));
   margin: 0 auto;
-  display: flex;
-  align-items: center;
+  padding: 2.5rem 0 4rem;
 }
 
-.logo {
-  font-size: 1.8rem;
-  cursor: pointer;
-  transition: transform 0.2s;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-}
-
-.logo:hover {
-  transform: scale(1.02);
-}
-
-.app-main {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
-}
-
-@media (max-width: 768px) {
-  .app-main {
-    padding: 1rem;
+@media (max-width: 640px) {
+  .community-hero {
+    padding: 32px 20px 28px;
   }
 
-  .logo {
-    font-size: 1.4rem;
+  .community-main {
+    padding: 1.5rem 0 3rem;
   }
 }
 </style>

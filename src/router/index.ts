@@ -5,6 +5,7 @@ import {
 
 import TourismView from '../views/TourismView.vue'
 import CommunityView from '../views/CommunityView.vue'
+import ChatbotView from '../views/ChatbotView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -23,6 +24,11 @@ const router = createRouter({
       path: '/community',
       name: 'community',
       component: CommunityView,
+    },
+    {
+      path: '/chatbot',
+      name: 'chatbot',
+      component: ChatbotView,
     },
   ],
 })

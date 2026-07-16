@@ -305,7 +305,7 @@ onMounted(() => {
 
 .search-input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: var(--brand);
 }
 
 .search-btn,
@@ -329,14 +329,16 @@ onMounted(() => {
 }
 
 .create-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--brand);
   color: white;
   white-space: nowrap;
+  border-radius: 8px;
 }
 
 .create-btn:hover {
+  background: var(--brand-dark);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 4px 12px rgba(8, 122, 75, 0.35);
 }
 
 .filter-bar {
@@ -367,7 +369,7 @@ onMounted(() => {
 }
 
 .filter-select:focus {
-  border-color: #667eea;
+  border-color: var(--brand);
 }
 
 .bookmark-filter-btn {
@@ -449,7 +451,7 @@ onMounted(() => {
 }
 
 .tag-cloud-item.active {
-  background: #667eea;
+  background: var(--brand);
   color: white;
 }
 
@@ -473,17 +475,17 @@ onMounted(() => {
 
 .reset-btn {
   padding: 0.5rem 1.25rem;
-  background: #667eea;
+  background: var(--brand);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
   font-weight: bold;
   transition: all 0.2s;
 }
 
 .reset-btn:hover {
-  background: #5568d3;
+  background: var(--brand-dark);
 }
 
 .posts-list {
@@ -496,8 +498,8 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 1.5rem;
-  background: white;
-  border-radius: 8px;
+  background: var(--surface);
+  border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -505,9 +507,9 @@ onMounted(() => {
 }
 
 .post-item:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow);
   transform: translateY(-2px);
-  border-color: #e2e8f0;
+  border-color: var(--line);
 }
 
 .post-info {
@@ -583,8 +585,8 @@ onMounted(() => {
 }
 
 .post-tag-pill {
-  background: #e0f2fe;
-  color: #0284c7;
+  background: var(--brand-soft);
+  color: var(--brand);
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
   font-size: 0.75rem;
@@ -594,7 +596,7 @@ onMounted(() => {
 }
 
 .post-tag-pill:hover {
-  background: #0284c7;
+  background: var(--brand);
   color: white;
 }
 

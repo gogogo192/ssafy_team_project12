@@ -1,53 +1,40 @@
 <template>
-  <button 
-    v-if="isFloating && !isOpen" 
-    class="chatbot-floating-trigger" 
+  <!-- 플로팅 트리거 버튼 (팝업이 닫혀있을 때) -->
+  <button
+    v-if="!isOpen"
+    class="neukgu-trigger"
     @click="toggleChat"
-    aria-label="챗봇 열기"
+    aria-label="AI 대전가이드 늑구 열기"
   >
     <span class="pulse-ring"></span>
-    <span class="trigger-icon">🤖</span>
-    <span class="trigger-badge">가이드</span>
+    <img :src="neukguFace" alt="늑구" class="trigger-face" />
+    <span class="trigger-badge">늑구</span>
   </button>
 
-  <div 
-    v-if="!isFloating || (isFloating && isOpen)"
-    class="chatbot-main-container" 
-    :class="{ 
-      'is-floating': isFloating, 
-      'is-mobile-fullscreen': isFloating && isMobile 
-    }"
+  <!-- 챗봇 팝업 창 (열려있을 때) -->
+  <div
+    v-else
+    class="neukgu-popup"
+    :class="{ 'is-mobile-fullscreen': isMobile }"
   >
     <header class="widget-header">
       <div class="header-info">
-        <span class="status-dot"></span>
-        <h3>🤖 안심 가이드 챗봇</h3>
-        <span class="model-tag">{{ modelName }}</span>
+        <img :src="neukguFace" alt="늑구" class="header-avatar" />
+        <div class="header-titles">
+          <h3>AI 대전가이드 늑구</h3>
+          <span class="header-status"><span class="status-dot"></span>대전·충청 안내중</span>
+        </div>
       </div>
       <div class="header-actions">
-        <button 
-          class="action-btn toggle-mode-btn" 
-          @click="toggleLayoutMode" 
-          :title="isFloating ? '게시판 하단에 고정하기' : '화면에 플로팅으로 띄우기'"
-        >
-          {{ isFloating ? '📌 고정' : '🎈 팝업' }}
-        </button>
-
-        <button 
-          class="action-btn" 
-          @click="clearHistory" 
+        <button
+          class="action-btn"
+          @click="clearHistory"
           title="대화 초기화"
           :disabled="messages.length === 0"
         >
           🧹
         </button>
-
-        <button 
-          v-if="isFloating" 
-          class="action-btn close-btn" 
-          @click="toggleChat" 
-          title="접기"
-        >
+        <button class="action-btn close-btn" @click="toggleChat" title="접기">
           ✕
         </button>
       </div>
@@ -55,7 +42,8 @@
 
     <div v-if="messages.length === 0" class="widget-intro">
       <p class="intro-desc">
-        대전·충청권의 <strong>맛집, 관광지, 문화시설, 레포츠, 축제, 숙박, 쇼핑, 여행코스</strong> 정보를 기반으로 똑똑하게 안내해 드립니다.
+        대전·충청권의 <strong>맛집·관광지·문화시설·레포츠·축제·숙박·쇼핑·여행코스</strong>를
+        늑구가 똑똑하게 안내해준다구!
       </p>
       <div class="quick-chips">
         <button @click="fillInput('유성구 맛집 추천해줘')">🍲 유성구 맛집</button>
@@ -70,31 +58,36 @@
 
     <div class="chat-window" ref="chatWindowRef">
       <div class="message assistant welcome-msg" v-if="messages.length === 0">
-        <div class="msg-sender">🤖 AI 가이드</div>
-        <div class="message-content">어서오세요! 대전·충청권의 어디로 떠나고 싶으신가요? 편하게 물어보세요!</div>
+        <img :src="neukguFace" alt="늑구" class="msg-avatar" />
+        <div class="message-content">
+          어서오라구~! 대전·충청 어디로 떠나고 싶냐구? 편하게 물어봐달라구!
+        </div>
       </div>
 
-      <div 
-        v-for="(msg, index) in messages" 
-        :key="index" 
-        :class="['message', msg.role]"
-      >
-        <template v-if="msg.role !== 'system'">
-          <div class="msg-sender">
-            <span>{{ msg.role === 'user' ? '👤 나' : '🤖 AI' }}</span>
-          </div>
-          <div 
-            class="message-content markdown-body" 
+      <template v-for="(msg, index) in messages" :key="index">
+        <div
+          v-if="msg.role !== 'system'"
+          :class="['message', msg.role]"
+        >
+          <img
+            v-if="msg.role === 'assistant'"
+            :src="neukguFace"
+            alt="늑구"
+            class="msg-avatar"
+          />
+          <div
+            class="message-content markdown-body"
             v-html="renderMarkdown(msg.content)"
           ></div>
-        </template>
-      </div>
-      
-      <div v-if="isLoading" class="loading-wrapper">
-        <div class="loading-dots">
-          <span></span><span></span><span></span>
         </div>
-        <div class="loading-text">가이드를 열심히 탐색 중입니다...</div>
+      </template>
+
+      <div v-if="isLoading" class="message assistant">
+        <img :src="neukguFace" alt="늑구" class="msg-avatar" />
+        <div class="message-content loading-bubble">
+          <span class="loading-dots"><span></span><span></span><span></span></span>
+          <span class="loading-text">늑구가 열심히 찾는 중이라구...</span>
+        </div>
       </div>
     </div>
 
@@ -102,11 +95,11 @@
       <input
         v-model="userInput"
         type="text"
-        placeholder="어디로 갈까요? (예: 유성구 맛집)"
+        placeholder="어디 가고 싶은지 말해달라구! (예: 유성구 맛집)"
         :disabled="isLoading"
         ref="inputRef"
       />
-      <button type="submit" :disabled="isLoading || !userInput.trim()">
+      <button type="submit" :disabled="isLoading || !userInput.trim()" aria-label="전송">
         <svg viewBox="0 0 24 24" class="send-icon">
           <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" fill="currentColor"></path>
         </svg>
@@ -117,8 +110,9 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue';
-import { useChatbot } from '../composables/userChatbot.ts'; 
+import { useChatbot } from '../composables/userChatbot.ts';
 import { marked } from 'marked';
+import neukguFace from '../assets/neukgu-face.png';
 
 // 8가지 카테고리 데이터 로드
 import rawSightseeing from '../../data/대전_충청권_관광지.json';
@@ -130,9 +124,7 @@ import rawCourse from '../../data/대전_충청권_여행코스.json';
 import rawRestaurant from '../../data/대전_충청권_음식점.json';
 import rawFestival from '../../data/대전_충청권_축제공연행사.json';
 
-const modelName = import.meta.env.VITE_OPENAI_MODEL || 'gpt-5-mini';
-
-// 💡 [개선] 8가지 JSON 내부의 모든 장소 데이터를 key-value Map으로 로드하여, O(1)의 속도로 즉각 이미지를 매핑해올 수 있게 세팅합니다.
+// 💡 8가지 JSON 내부의 모든 장소 데이터를 key-value Map으로 로드하여, O(1)의 속도로 즉각 이미지를 매핑해온다.
 const imageLookupMap = new Map<string, string>();
 
 const datasetsList = [
@@ -165,49 +157,33 @@ const localData = ref({
 const { messages, isLoading, errorMessage, sendMessage } = useChatbot(localData);
 const userInput = ref('');
 
-// 레이아웃 모드 제어 상태값
-const isFloating = ref(false); 
-const isOpen = ref(false);     
+// 팝업 열림/닫힘 및 모바일 감지 상태값
+const isOpen = ref(false);
 const isMobile = ref(false);
 
 const chatWindowRef = ref<HTMLElement | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
 
-// 💡 [핵심 교정] 마크다운 변환 전, GPT가 생성한 안전한 고유 [이미지: ID] 태그를 
-// 실제 깨짐이 불가능한 로컬 메모리 상의 원본 썸네일 이미지 주소 태그(<img>)로 치환해 출력합니다.
+// 💡 마크다운 변환 전, GPT가 생성한 안전한 고유 [이미지: ID] 태그를
+// 실제 로컬 메모리 상의 원본 썸네일 이미지 주소 태그(<img>)로 치환해 출력한다.
 const renderMarkdown = (text: string) => {
   if (!text) return '';
-  
+
   let processedText = text;
-  
-  // 정규식으로 [이미지: 고유ID] 패턴 감지
   const imageTagRegex = /\[이미지:\s*(\d+)\]/g;
-  
-  processedText = processedText.replace(imageTagRegex, (match, contentId) => {
+
+  processedText = processedText.replace(imageTagRegex, (_match, contentId) => {
     const realImgUrl = imageLookupMap.get(contentId);
     if (realImgUrl) {
-      // 💡 마크다운 이미지 문법 대신 정밀 제어가 가능한 html <img> 태그로 직접 렌더링
       return `<img src="${realImgUrl}" alt="가이드 이미지" class="safe-render-img" />`;
     }
-    return ''; // 이미지 주소가 데이터셋에 없으면 출력 생략
+    return '';
   });
 
   return marked(processedText);
 };
 
-// 레이아웃 스위칭 함수
-const toggleLayoutMode = () => {
-  isFloating.value = !isFloating.value;
-  if (isFloating.value) {
-    isOpen.value = true;
-  }
-  nextTick(() => {
-    scrollToBottom();
-    inputRef.value?.focus();
-  });
-};
-
-// 플로팅 닫기/열기 토글
+// 팝업 닫기/열기 토글
 const toggleChat = () => {
   isOpen.value = !isOpen.value;
   if (isOpen.value) {
@@ -265,110 +241,103 @@ onUnmounted(() => {
 
 <style scoped>
 /* ==========================================================================
-   1. 기본 컨테이너 스타일 (정적 고정형 모드)
+   1. 플로팅 트리거 버튼 (늑구 마스코트)
    ========================================================================== */
-.chatbot-main-container {
-  max-width: 650px;
-  margin: 20px auto;
-  background-color: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
-/* ==========================================================================
-   2. 플로팅 활성화 시 레이아웃 변환 클래스 (.is-floating)
-   ========================================================================== */
-.chatbot-main-container.is-floating {
+.neukgu-trigger {
   position: fixed;
-  bottom: 30px;
-  right: 30px;
-  width: 380px;
-  height: 600px;
-  max-height: 80vh;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 16px;
-  z-index: 1001;
-  animation: slideIn 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
-@keyframes slideIn {
-  from { transform: translateY(30px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-/* 플로팅 모드 활성화 버튼 (Trigger) */
-.chatbot-floating-trigger {
-  position: fixed;
-  bottom: 30px;
-  right: 30px;
-  width: 64px;
-  height: 64px;
+  bottom: 28px;
+  right: 28px;
+  width: 68px;
+  height: 68px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border: none;
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
+  border: 3px solid #ffffff;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(118, 75, 162, 0.35);
+  box-shadow: 0 10px 26px rgba(8, 122, 75, 0.38);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  padding: 0;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+    box-shadow 0.3s ease;
   z-index: 1000;
 }
 
-.chatbot-floating-trigger:hover {
+.neukgu-trigger:hover {
   transform: translateY(-5px) scale(1.05);
-  box-shadow: 0 12px 28px rgba(118, 75, 162, 0.5);
+  box-shadow: 0 14px 30px rgba(8, 122, 75, 0.5);
 }
 
-.trigger-icon {
-  font-size: 1.8rem;
-  line-height: 1;
+.trigger-face {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #ffffff;
 }
 
 .trigger-badge {
-  font-size: 0.65rem;
-  font-weight: 800;
-  background: rgba(255, 255, 255, 0.2);
-  padding: 1px 6px;
-  border-radius: 8px;
-  margin-top: 2px;
+  position: absolute;
+  bottom: -6px;
+  right: -4px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #ffffff;
+  background: var(--navy);
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 2px solid #ffffff;
+  letter-spacing: 0.02em;
 }
 
 .pulse-ring {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   border-radius: 50%;
-  border: 2px solid rgba(118, 75, 162, 0.5);
+  border: 2px solid rgba(8, 122, 75, 0.45);
   animation: pulse 2s infinite;
   pointer-events: none;
-  z-index: -1;
 }
 
 @keyframes pulse {
   0% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.4); opacity: 0; }
+  100% { transform: scale(1.5); opacity: 0; }
 }
 
 /* ==========================================================================
-   3. 세부 공통 UI 스타일들
+   2. 팝업 컨테이너
    ========================================================================== */
-/* 헤더 */
+.neukgu-popup {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  width: 384px;
+  height: 620px;
+  max-height: calc(100vh - 56px);
+  background: var(--surface);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 48px rgba(16, 40, 70, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 1001;
+  animation: slideIn 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  font-family: 'Noto Sans KR', 'Segoe UI', Arial, sans-serif;
+}
+
+@keyframes slideIn {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* ==========================================================================
+   3. 헤더
+   ========================================================================== */
 .widget-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 14px 18px;
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
+  color: #ffffff;
+  padding: 12px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -378,12 +347,38 @@ onUnmounted(() => {
 .header-info {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+}
+
+.header-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  flex-shrink: 0;
+}
+
+.header-titles h3 {
+  font-size: 0.98rem;
+  font-weight: 800;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  opacity: 0.9;
+  margin-top: 2px;
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   background-color: #4ade80;
   border-radius: 50%;
   animation: blink 1.5s infinite;
@@ -394,34 +389,21 @@ onUnmounted(() => {
   50% { opacity: 0.4; }
 }
 
-.header-info h3 {
-  font-size: 0.95rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.model-tag {
-  font-size: 0.65rem;
-  background: rgba(255, 255, 255, 0.15);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .action-btn {
   background: none;
   border: none;
-  color: white;
-  font-size: 1.1rem;
+  color: #ffffff;
+  font-size: 1rem;
   cursor: pointer;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -437,38 +419,28 @@ onUnmounted(() => {
   cursor: not-allowed;
 }
 
-/* 모드 전환 버튼 (고정/팝업) */
-.toggle-mode-btn {
-  font-size: 0.75rem !important;
-  font-weight: 700;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
-  padding: 2px 8px !important;
-  width: auto !important;
-  height: auto !important;
-  border-radius: 12px !important;
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-.toggle-mode-btn:hover {
-  background-color: rgba(255, 255, 255, 0.25) !important;
-}
-
 .close-btn {
-  font-size: 0.95rem;
+  font-size: 0.9rem;
 }
 
-/* 가이드 인트로 및 추천 칩스 */
+/* ==========================================================================
+   4. 인트로 & 추천 칩
+   ========================================================================== */
 .widget-intro {
-  padding: 15px;
-  background: #f8fafc;
-  border-bottom: 1px solid #edf2f7;
+  padding: 14px 16px;
+  background: var(--brand-soft);
+  border-bottom: 1px solid var(--line);
 }
 
 .intro-desc {
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--text);
   margin: 0 0 10px;
-  line-height: 1.4;
+  line-height: 1.5;
+}
+
+.intro-desc strong {
+  color: var(--brand-dark);
 }
 
 .quick-chips {
@@ -479,42 +451,40 @@ onUnmounted(() => {
 
 .quick-chips button {
   font-size: 0.75rem;
-  background: white;
-  border: 1px solid #e2e8f0;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid rgba(8, 122, 75, 0.25);
   padding: 5px 12px;
-  border-radius: 20px;
-  color: #475569;
+  border-radius: 999px;
+  color: var(--brand);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .quick-chips button:hover {
-  border-color: #667eea;
-  color: #667eea;
-  background-color: #f1f5f9;
+  background: var(--brand);
+  color: #ffffff;
 }
 
-/* 대화 창 */
+/* ==========================================================================
+   5. 대화 창
+   ========================================================================== */
 .chat-window {
   flex: 1;
-  height: 450px; 
   overflow-y: auto;
-  padding: 15px;
-  background-color: #fafafa;
+  padding: 16px;
+  background-color: var(--background);
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  border-bottom: 1px solid #eee;
-}
-
-.chatbot-main-container.is-floating .chat-window {
-  height: auto !important;
+  gap: 14px;
+  scroll-behavior: smooth;
 }
 
 .message {
   display: flex;
-  flex-direction: column;
-  max-width: 85%;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 90%;
   animation: fadeIn 0.25s ease-out;
 }
 
@@ -525,67 +495,59 @@ onUnmounted(() => {
 
 .message.user {
   align-self: flex-end;
+  flex-direction: row-reverse;
 }
 
 .message.assistant {
   align-self: flex-start;
 }
 
-.msg-sender {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #64748b;
-  margin-bottom: 4px;
-  padding-left: 4px;
+.msg-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
-.message.user .msg-sender {
-  text-align: right;
-  padding-right: 4px;
-}
-
-/* 말풍선 박스 가로 풀-너비 고정 */
 .message-content {
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-  
-  display: flex;
-  flex-direction: column;
-  width: 100%;             
-  max-width: 100%;         
+  padding: 10px 13px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  line-height: 1.55;
   box-sizing: border-box;
-  overflow: hidden;        
+  overflow: hidden;
+  word-break: break-word;
 }
 
 .message.user .message-content {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border-bottom-right-radius: 2px;
+  background: var(--brand);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
 }
 
 .message.assistant .message-content {
-  background: white;
-  color: #1e293b;
-  border-bottom-left-radius: 2px;
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 8px rgba(16, 40, 70, 0.05);
+  border-bottom-left-radius: 4px;
 }
 
 .welcome-msg .message-content {
-  background: #eff6ff !important;
-  border: 1px solid #bfdbfe !important;
-  color: #1e3a8a !important;
+  background: var(--brand-soft) !important;
+  border: 1px solid rgba(8, 122, 75, 0.2) !important;
+  color: var(--brand-dark) !important;
 }
 
-/* 로딩 상태 */
-.loading-wrapper {
-  align-self: flex-start;
+/* 로딩 버블 */
+.loading-bubble {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 5px;
 }
 
 .loading-dots {
@@ -596,7 +558,7 @@ onUnmounted(() => {
 .loading-dots span {
   width: 6px;
   height: 6px;
-  background-color: #764ba2;
+  background-color: var(--brand);
   border-radius: 50%;
   display: inline-block;
   animation: bounce 1.4s infinite ease-in-out both;
@@ -607,30 +569,33 @@ onUnmounted(() => {
 
 @keyframes bounce {
   0%, 80%, 100% { transform: scale(0); }
-  40% { transform: scale(1.0); }
+  40% { transform: scale(1); }
 }
 
 .loading-text {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--muted);
   font-style: italic;
 }
 
 /* 에러 배너 */
 .error-banner {
-  color: #ef4444;
-  background: #fef2f2;
-  border-bottom: 1px solid #fee2e2;
+  color: #c0392b;
+  background: #fff1f1;
+  border-bottom: 1px solid #fecaca;
   padding: 8px 15px;
   font-size: 0.75rem;
   font-weight: 600;
   text-align: center;
 }
 
-/* 입력 폼 */
+/* ==========================================================================
+   6. 입력 폼
+   ========================================================================== */
 .input-form {
   padding: 12px;
-  background-color: white;
+  background-color: var(--surface);
+  border-top: 1px solid var(--line);
   display: flex;
   gap: 8px;
   align-items: center;
@@ -638,41 +603,44 @@ onUnmounted(() => {
 
 .input-form input {
   flex: 1;
-  padding: 10px 14px;
-  border: 1px solid #e2e8f0;
-  border-radius: 24px;
+  padding: 10px 15px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
   outline: none;
   font-size: 0.85rem;
-  background-color: #f8fafc;
+  background-color: var(--background);
   transition: all 0.2s;
 }
 
 .input-form input:focus {
-  border-color: #764ba2;
-  background-color: white;
-  box-shadow: 0 0 0 3px rgba(118, 75, 162, 0.15);
+  border-color: var(--brand);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 3px rgba(8, 122, 75, 0.12);
 }
 
 .input-form button {
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  background: var(--brand);
+  color: #ffffff;
   border: none;
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s, opacity 0.2s;
+  transition: transform 0.2s, background 0.2s;
 }
 
 .input-form button:hover:not(:disabled) {
+  background: var(--brand-dark);
   transform: scale(1.05);
 }
 
 .input-form button:disabled {
-  background: #cbd5e1;
+  background: var(--muted);
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -681,55 +649,62 @@ onUnmounted(() => {
   height: 16px;
 }
 
-/* 마크다운 미디어 스타일링 */
+/* ==========================================================================
+   7. 마크다운 & 이미지 렌더링
+   ========================================================================== */
 .message-content :deep(.markdown-body) {
   width: 100%;
   box-sizing: border-box;
   font-size: 0.85rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
-/* 💡 [최종 해결] 이미지가 작든 크든 무조건 메시지창(말풍선) 가로 길이에 100% 칼같이 맞춤 */
+
+/* 이미지가 작든 크든 무조건 말풍선 가로 폭에 100% 맞춤 */
 .message-content :deep(img.safe-render-img),
 .message-content :deep(.markdown-body img) {
   display: block !important;
   box-sizing: border-box !important;
-  
-  /* 👈 [핵심] 이미지가 말풍선 가로 폭(100%)을 완전히 다 차지하도록 강제 확장/축소합니다. */
-  width: 100% !important;           
-  max-width: 100% !important;       
-  
-  /* 👈 세로는 절대 자르지 않고(No Crop), 100%로 맞춰진 가로 길이에 따라 원본 비율대로 늘어납니다. */
-  height: auto !important;          
-  max-height: none !important;      
-  
-  /* 👈 왜곡이나 잘림 현상을 완전 방지합니다. */
-  object-fit: fill !important;      
-  
-  /* 👈 말풍선 시작점(왼쪽)과 정렬을 맞춰 어색한 여백을 없앱니다. */
-  margin: 12px 0 4px 0 !important;  
-  
-  border-radius: 6px !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  object-fit: fill !important;
+  margin: 12px 0 4px 0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(16, 40, 70, 0.08) !important;
+  border: 1px solid var(--line) !important;
   transition: transform 0.2s ease-in-out !important;
 }
 
-/* 마우스를 올렸을 때의 스케일 인터랙션 */
 .message-content :deep(img.safe-render-img:hover),
 .message-content :deep(.markdown-body img:hover) {
   transform: scale(1.005) !important;
   cursor: zoom-in !important;
 }
 
-.message-content :deep(.markdown-body ul) {
-  padding-left: 15px;
+.message-content :deep(.markdown-body ul),
+.message-content :deep(.markdown-body ol) {
+  padding-left: 16px;
   margin: 4px 0;
 }
 
+.message-content :deep(.markdown-body strong) {
+  color: var(--navy);
+}
+
+.message.user .message-content :deep(.markdown-body strong) {
+  color: #ffffff;
+}
+
+.message-content :deep(.markdown-body a) {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
 /* ==========================================================================
-   4. 모바일 전체화면 (isFloating 모드 활성화 및 모바일 디바이스인 경우만)
+   8. 모바일 전체화면
    ========================================================================== */
-.chatbot-main-container.is-mobile-fullscreen {
+.neukgu-popup.is-mobile-fullscreen {
   bottom: 0;
   right: 0;
   width: 100% !important;
@@ -740,7 +715,7 @@ onUnmounted(() => {
 }
 
 @media (max-width: 480px) {
-  .chatbot-floating-trigger {
+  .neukgu-trigger {
     bottom: 20px;
     right: 20px;
   }

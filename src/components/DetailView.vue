@@ -229,10 +229,10 @@ onMounted(() => {
 }
 
 .detail-container {
-  background: white;
-  border-radius: 8px;
+  background: var(--surface);
+  border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow);
   max-width: 900px;
   margin: 0 auto;
 }
@@ -260,8 +260,8 @@ onMounted(() => {
 }
 
 .tag-badge {
-  background: #e0f2fe;
-  color: #0284c7;
+  background: var(--brand-soft);
+  color: var(--brand);
   padding: 0.3rem 0.6rem;
   border-radius: 9999px;
   font-size: 0.85rem;
@@ -271,7 +271,7 @@ onMounted(() => {
 }
 
 .tag-badge:hover {
-  background: #0284c7;
+  background: var(--brand);
   color: white;
   transform: translateY(-1px);
 }
@@ -314,12 +314,12 @@ onMounted(() => {
 }
 
 .edit-btn {
-  background: #667eea;
+  background: var(--brand);
   color: white;
 }
 
 .edit-btn:hover {
-  background: #5568d3;
+  background: var(--brand-dark);
   transform: translateY(-2px);
 }
 
@@ -373,8 +373,8 @@ onMounted(() => {
 }
 
 .category-badge {
-  background: #e8e8ff;
-  color: #667eea;
+  background: var(--brand-soft);
+  color: var(--brand);
   padding: 0.2rem 0.5rem;
   border-radius: 3px;
   font-size: 0.85rem;
