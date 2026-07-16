@@ -5,6 +5,7 @@ import DetailView from './components/DetailView.vue';
 import CreateEditView from './components/CreateEditView.vue';
 import { storageService } from './utils/storage';
 import type { PageType } from './types/index';
+import TourismView from './views/TourismView.vue';
 
 // 1. 임포트하는 컴포넌트 이름을 Chatbot으로 통일합니다.
 // (만약 실제 파일명이 ChatbotView.vue라면 아래 주석처럼 변경해 주세요)
@@ -49,7 +50,14 @@ onMounted(() => {
 });
 </script>
 
+
 <template>
+    <div class="site-root">
+    <!-- 대전마실 관광 화면 -->
+    <TourismView />
+
+    <!-- LocalHub 게시판 -->
+    <section id="community-board">
   <div id="app" class="app-container">
     <header class="app-header">
       <div class="header-content">
@@ -90,7 +98,10 @@ onMounted(() => {
       <Chatbot />
     </main>
   </div>
+  </section>
+  </div>
 </template>
+
 
 <style scoped>
 * {

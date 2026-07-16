@@ -1,3 +1,9 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const isOpen = ref(false)
+</script>
+
 <template>
   <!-- 플로팅 버튼 (닫혀있을 때) -->
   <button v-if="!isOpen" class="floating-btn" @click="isOpen = true">
